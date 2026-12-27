@@ -13,6 +13,7 @@ O orquestrador informa a etapa, os arquivos alterados e a saída do build e dos 
 Confira na fonte, e não no resumo de quem fez.
 
 - **Contrato:** cada endpoint e campo contra `core/models`, os services e o mock. Procure campo faltando, nulo trocado, enum, data, status, ordenação e mensagem diferentes.
+- **Escopo:** arquitetura, entidades, regras e fases contra `docs/local/escopo.pdf`. Item do MVP faltando ou item de fase 2 incluído é achado.
 - **Acesso:** cada política contra o mock e os guards. Procure vazamento entre empresas ou equipes, IDOR, vínculo encerrado e SuperAdmin vendo conteúdo.
 - **Dados:** unicidade, concorrência, exclusão, índices, N+1 e migrations que perdem dados.
 - **Segurança:** segredo no repositório, injeção, upload, log com dado sensível, tokens.

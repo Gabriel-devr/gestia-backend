@@ -27,6 +27,9 @@ appsettings.Local.json
 *.ldf
 /armazenamento/
 
+# Documentos locais, como o escopo do projeto
+/docs/local/
+
 # Claude Code
 .claude/settings.local.json
 .claude/worktrees/

@@ -15,11 +15,23 @@ Quando duas fontes divergirem, vale a primeira desta lista, e a divergência é 
 
 Os guards protegem telas; a API protege dados. O mock às vezes libera mais do que a tela (o Admin lê consultas, por exemplo). A política do endpoint segue o mock, não o guard.
 
-`escopo.md` e `telas.md` são citados no front, mas não estão nos repositórios. Não invente o conteúdo deles: registre a dúvida.
+O **documento de escopo** fica em `docs/local/escopo.pdf`, fora do git. Ele manda em arquitetura, modelo de dados, pipeline de IA, segurança e deploy, e as suas "Decisões tomadas nesta revisão" valem sobre o mock:
+
+- `GET /equipes/{id}/membros` traz `podeRedefinirSenha` em cada membro;
+- remover o último diretor de uma equipe responde 409;
+- o Admin inclui ao menos um diretor ao criar uma equipe;
+- o link de nova senha vai para o log da API.
+
+No formato do JSON, nas mensagens e nos status, valem os models e o mock. O que for de fase 2 ou 3 no escopo não entra. `telas.md` é citado no front, mas não está disponível: não invente o conteúdo dele.
 
 ## Decisões do usuário
 
-- **Banco:** PostgreSQL hospedado no Supabase, com EF Core (Npgsql). O uso de outros serviços do Supabase, como Storage e Auth, não está decidido.
+- **Plataforma:** ASP.NET Core em .NET 10 (LTS), monólito modular em quatro projetos mais testes, em um container no Railway.
+- **Banco:** PostgreSQL no Supabase, com EF Core (Npgsql) e pgvector, pelo Session pooler.
+- **Arquivos:** Supabase Storage, em bucket privado, com link assinado.
+- **IA:** Gemini, atrás de interface.
+- **Autenticação:** JWT próprio, com `PasswordHasher` do ASP.NET Identity. O usuário pediu também refresh token, que o escopo e o front não preveem: a forma de encaixá-lo depende da aprovação dele.
+- **Custo:** só planos gratuitos.
 
 ## Workflow
 

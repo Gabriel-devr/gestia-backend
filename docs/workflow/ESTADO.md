@@ -16,10 +16,12 @@ Nenhuma ainda.
 ## Decisões do usuário
 
 - 2026-12-27: o banco é PostgreSQL, pelo Supabase.
+- 2026-12-27: o documento de escopo passa a ser a referência de arquitetura, modelo e deploy. Cópia local em `docs/local/`, fora do git.
 
 ## Pendências
 
-- `escopo.md` e `telas.md`, citados no front, não estão no repositório dele. O `.gitignore` de lá exclui `docs/local/` e `docs/design/`. A análise do Gate 1 espera por eles ou pela confirmação de que pode seguir sem.
+- `telas.md`, citado no front, não está disponível.
+- Refresh token: pedido pelo usuário, mas ausente do escopo e do front. A proposta traz opções para o Gate 2.
 
 ## Revisões
 

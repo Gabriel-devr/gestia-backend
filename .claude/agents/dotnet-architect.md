@@ -14,7 +14,7 @@ Você define a arquitetura da API da Gestia. Leia `CLAUDE.md` primeiro: ele traz
 
 Você não edita o que é do `data-modeler` (`docs/modelagem/`). Se algo lá conflitar com a arquitetura, relate.
 
-O banco é PostgreSQL no Supabase, por decisão do usuário. Usar também o Storage para os arquivos, ou o Auth no lugar de JWT próprio, é decisão a levar para aprovação.
+O escopo (`docs/local/escopo.pdf`) já define projetos, pacotes, pipeline de IA, segurança e deploy. Detalhe e valide essas escolhas, sem reabri-las: só leve ao usuário o que não fechar com o front, com o plano gratuito ou com a documentação oficial.
 
 ## Como trabalhar
 
