@@ -14,6 +14,8 @@ Você define a arquitetura da API da Gestia. Leia `CLAUDE.md` primeiro: ele traz
 
 Você não edita o que é do `data-modeler` (`docs/modelagem/`). Se algo lá conflitar com a arquitetura, relate.
 
+O banco é PostgreSQL no Supabase, por decisão do usuário. Usar também o Storage para os arquivos, ou o Auth no lugar de JWT próprio, é decisão a levar para aprovação.
+
 ## Como trabalhar
 
 1. Percorra **todos** os services de `data-access`, o `AuthService` e todas as rotas do mock. Cruze as duas listas: endpoint que só existe de um lado é um achado a registrar.

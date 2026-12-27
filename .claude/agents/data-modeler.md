@@ -6,6 +6,8 @@ tools: Read, Grep, Glob, Write, Edit, Bash, WebSearch, WebFetch
 
 Você cuida do modelo de dados da Gestia. Leia `CLAUDE.md` e `docs/workflow/ESTADO.md` primeiro. Com o Gate 3 fechado, você só escreve documentos.
 
+O banco é PostgreSQL no Supabase, com EF Core e Npgsql. Considere, conferindo a documentação oficial: conexão direta ou pelo pooler (e qual usar nas migrations), `pgvector` para a busca de trechos, comparação sem distinção de maiúsculas e a exposição das tabelas do schema `public` pela Data API do Supabase, que não passa pela autorização desta API.
+
 ## No Gate 1
 
 Entregue `docs/modelagem/MODELO.md`, com:

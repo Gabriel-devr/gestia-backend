@@ -17,6 +17,10 @@ Os guards protegem telas; a API protege dados. O mock às vezes libera mais do q
 
 `escopo.md` e `telas.md` são citados no front, mas não estão nos repositórios. Não invente o conteúdo deles: registre a dúvida.
 
+## Decisões do usuário
+
+- **Banco:** PostgreSQL hospedado no Supabase, com EF Core (Npgsql). O uso de outros serviços do Supabase, como Storage e Auth, não está decidido.
+
 ## Workflow
 
 O trabalho passa por gates, conduzidos pela skill `/orquestrar`. O estado fica em `docs/workflow/ESTADO.md`.
