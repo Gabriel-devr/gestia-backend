@@ -51,7 +51,8 @@ Se um agente do projeto não estiver disponível na sessão, use `general-purpos
 3. Antes do push, confirme que não há segredo e que nenhuma mensagem traz coautoria ou menção a IA:
    `git log origin/main..HEAD --format='%an <%ae>%n%B'`
 4. `git push -u origin <branch>` e `gh pr create`, conforme as regras do `CLAUDE.md`.
-5. Não faça merge, force push nem reescreva história publicada. O merge é do usuário.
+5. Com `VEREDITO: APROVADO`, build e testes passando, faça o merge com `gh pr merge --merge` e atualize a `main` local. O PR da proposta espera a aprovação do usuário no Gate 2.
+6. Não faça force push nem reescreva história publicada.
 
 ## Ao parar
 

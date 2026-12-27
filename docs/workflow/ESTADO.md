@@ -17,6 +17,7 @@ Nenhuma ainda.
 
 - 2026-12-27: o banco é PostgreSQL, pelo Supabase.
 - 2026-12-27: o documento de escopo passa a ser a referência de arquitetura, modelo e deploy. Cópia local em `docs/local/`, fora do git.
+- 2026-12-27: o merge dos PRs é feito pelo orquestrador. Os gates 2 e 3 continuam dependendo do usuário.
 
 ## Pendências
 

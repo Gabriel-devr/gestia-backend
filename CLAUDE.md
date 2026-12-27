@@ -46,7 +46,7 @@ O trabalho passa por gates, conduzidos pela skill `/orquestrar`. O estado fica e
 - Commits e PRs são só do usuário: **sem `Co-Authored-By`, sem "Generated with" e sem menção a IA** em mensagens, PRs ou código.
 - Mensagens em português, na terceira pessoa do presente, dizendo o efeito: "Impede que o proponente avalie a própria decisão".
 - PR em português: o que muda, em lista curta, e no fim o resultado do build e dos testes.
-- O merge é do usuário.
+- O orquestrador faz o merge, com merge commit, depois da revisão aprovada e com build e testes passando. O PR da proposta (Gate 1) só entra depois da aprovação do usuário no Gate 2. Fazer merge não libera gate nenhum.
 
 ## Convenções
 
