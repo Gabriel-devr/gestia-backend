@@ -1,0 +1,39 @@
+# Build
+[Bb]in/
+[Oo]bj/
+artifacts/
+TestResults/
+*.binlog
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Segredos e configuração local
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+appsettings.Local.json
+*.pfx
+*.pem
+*.key
+
+# Banco e arquivos enviados em desenvolvimento
+*.mdf
+*.ldf
+/armazenamento/
+
+# Documentos locais, como o escopo do projeto
+/docs/local/
+/docs/ARCHITECTURE.md
+/docs/api/
+/docs/modelagem/
+
+# Arquivos de trabalho, só na máquina local
+/.claude/
+/CLAUDE.md
+/docs/workflow/
