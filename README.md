@@ -2,16 +2,18 @@
 
 API da Gestia, um sistema para equipes guardarem documentos, consultarem o conteúdo deles por perguntas e registrarem decisões e ações. Feita em C# com ASP.NET Core; o front-end é uma aplicação Angular em outro repositório.
 
-A construção está no começo: por enquanto existe a base do serviço, sem rotas de negócio.
+A construção está no começo: por enquanto existem a base do serviço e o modelo de empresas, pessoas e equipes, sem rotas de negócio.
 
 ## Requisitos
 
 - SDK do .NET 10 ou mais novo, com o runtime do ASP.NET Core 10
+- PostgreSQL 17 com a extensão pgvector e suporte a ICU, como o da imagem `pgvector/pgvector:0.8.6-pg17`
 
 ## Como rodar
 
 ```sh
 cp .env.example .env
+# Preencha ConnectionStrings__Default no .env
 dotnet run --project src/Plataforma.Api
 ```
 
@@ -22,10 +24,68 @@ A API responde em `http://localhost:5000`:
 | `/health` | Diz se o processo está de pé |
 | `/swagger` | Documentação das rotas, só em desenvolvimento |
 
+## Banco de dados
+
+A API usa um papel sem permissão para criar ou alterar tabelas, `gestia_app`. O script, as migrations e o seed usam outro, o dono das tabelas, que é sempre o mesmo nos três passos. Ele vai em `ConnectionStrings__Migracoes`.
+
+**1. Papéis e permissões.** Uma vez por banco, antes da primeira migration:
+
+```sh
+psql "host=... dbname=... user=..." -v ON_ERROR_STOP=1 -f infra/papeis.sql
+```
+
+O script precisa vir antes das migrations: rodá-lo depois não dá acesso às tabelas que já existem. Se isso acontecer, recrie o banco ou dê a `gestia_app` as permissões à mão: `SELECT`, `INSERT`, `UPDATE` e `DELETE` em cada tabela, menos em `LogAuditoria`, que recebe só `SELECT` e `INSERT`, e em `__EFMigrationsHistory`, que não recebe nenhuma.
+
+No Supabase, o conteúdo do arquivo também pode ser colado no SQL Editor. Depois, defina a senha do papel da API, sem salvar a consulta, e use-a em `ConnectionStrings__Default`:
+
+```sql
+ALTER ROLE gestia_app PASSWORD '...';
+```
+
+**2. Migrations.** A API não as aplica ao subir. Confira o destino antes:
+
+```sh
+dotnet tool restore
+dotnet ef dbcontext info --project src/Plataforma.Infrastructure
+dotnet ef database update --project src/Plataforma.Infrastructure
+```
+
+Para criar uma migration depois de mudar o modelo:
+
+```sh
+dotnet ef migrations add NomeDoEfeito --project src/Plataforma.Infrastructure --output-dir Banco/Migrations
+```
+
+**3. Dados de demonstração**, opcionais. Empresas, pessoas e equipes fictícias, todas com a senha de `Seed__Senha`:
+
+```sh
+dotnet run --project src/Plataforma.Api -- seed
+```
+
+O comando grava só o que falta, então pode rodar de novo. As datas são relativas ao dia da primeira execução. Ele se recusa a rodar em banco que tenha outras empresas.
+
+O destino é o banco de `ConnectionStrings__Migracoes`. Se ele não estiver nesta máquina, o comando não grava nada, mostra o destino e pede que você o repita:
+
+```sh
+dotnet run --project src/Plataforma.Api -- seed --destino host/banco
+```
+
+O seed também se recusa a rodar com `ASPNETCORE_ENVIRONMENT=Production`. O `dotnet run` acima não chega a esse caso, porque o perfil de execução do projeto sempre define `Development`. Para usar o ambiente definido no terminal, acrescente `--no-launch-profile` antes de `--`.
+
 ## Como testar
 
 ```sh
 dotnet test
+```
+
+Os testes de integração usam um PostgreSQL de verdade, indicado em `ConnectionStrings__Testes` no ambiente ou no `.env`. A conta precisa criar bancos e papéis. Cada execução cria bancos com nome aleatório e os apaga no fim; o papel `gestia_app` fica no servidor. Uma execução encerrada à força pode deixar bancos `gestia_teste_*`, que podem ser apagados. Com Docker:
+
+```sh
+docker run --rm -d -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD=descartavel pgvector/pgvector:0.8.6-pg17
+```
+
+```
+ConnectionStrings__Testes='Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres;Password=descartavel'
 ```
 
 ## Configuração
@@ -40,6 +100,7 @@ Um valor inválido impede a API de subir, e a mensagem diz qual variável corrig
 | --- | --- |
 | `src/Plataforma.Domain` | Entidades e regras de negócio |
 | `src/Plataforma.Application` | Casos de uso |
-| `src/Plataforma.Infrastructure` | Banco e serviços externos |
+| `src/Plataforma.Infrastructure` | Banco, migrations, seed e serviços externos |
 | `src/Plataforma.Api` | Endpoints, erros e configuração |
 | `tests/Plataforma.Tests` | Testes de unidade e de integração |
+| `infra` | Script que prepara um banco novo |
