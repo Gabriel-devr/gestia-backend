@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Plataforma.Api.Erros;
+using Plataforma.Api.Seguranca;
 
 namespace Plataforma.Api.Pipeline;
 
@@ -24,6 +25,7 @@ public static class PipelineExtensions
         app.UseCors();
         app.UseAuthentication();
         app.UseRateLimiter();
+        app.Use(UsuarioDoPedido.IdentificarAsync);
         app.UseAuthorization();
     }
 

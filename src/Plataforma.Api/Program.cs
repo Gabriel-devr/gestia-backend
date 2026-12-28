@@ -1,5 +1,7 @@
 using Plataforma.Api;
+using Plataforma.Api.Endpoints;
 using Plataforma.Api.Pipeline;
+using Plataforma.Application;
 using Plataforma.Infrastructure;
 using Plataforma.Infrastructure.Configuracao;
 using Plataforma.Infrastructure.Seed;
@@ -14,6 +16,7 @@ if (args is [ComandoSeed.Nome, .. var argumentos])
         argumentos, builder.Configuration, builder.Environment, Console.Out);
 }
 
+builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddApi(builder.Configuration);
 
@@ -32,11 +35,12 @@ if (builder.Environment.IsProduction())
 var app = builder.Build();
 
 app.UsePipeline();
-app.MapHealthChecks("/health");
+app.MapHealthChecks("/health").AllowAnonymous();
+app.MapGroup("/api").MapAcesso();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
     app.UseSwaggerUI(o => o.SwaggerEndpoint("/openapi/v1.json", "API da Gestia"));
 }
 

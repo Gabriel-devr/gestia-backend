@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions;
+using Npgsql;
 using Plataforma.Application.Banco;
 using Plataforma.Application.Comum;
 using Plataforma.Domain.Auditoria;
@@ -31,6 +32,40 @@ public sealed class PlataformaDbContext(
 
     // O EF lê esta propriedade a cada consulta, e não só ao montar o modelo.
     private Guid? EmpresaId => contexto.OrganizacaoId;
+
+    public override async Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+        catch (DbUpdateException erro)
+            when (erro.InnerException is PostgresException
+            {
+                SqlState: PostgresErrorCodes.UniqueViolation,
+            } recusa)
+        {
+            throw new RegistroRepetidoException(recusa.ConstraintName, recusa);
+        }
+    }
+
+    public Task TravarUsuarioAsync(
+        Guid usuarioId, TravaDeUsuario trava, CancellationToken cancelamento)
+    {
+        if (Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("Fora de uma transação, a trava não dura nada.");
+        }
+
+        return trava == TravaDeUsuario.Exclusiva
+            ? Database.ExecuteSqlAsync(
+                $"""SELECT 1 FROM gestia."Usuario" WHERE "Id" = {usuarioId} FOR NO KEY UPDATE""",
+                cancelamento)
+            : Database.ExecuteSqlAsync(
+                $"""SELECT 1 FROM gestia."Usuario" WHERE "Id" = {usuarioId} FOR SHARE""",
+                cancelamento);
+    }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configuracao)
     {
