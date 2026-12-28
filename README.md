@@ -2,7 +2,7 @@
 
 API da Gestia, um sistema para equipes guardarem documentos, consultarem o conteúdo deles por perguntas e registrarem decisões e ações. Feita em C# com ASP.NET Core; o front-end é uma aplicação Angular em outro repositório.
 
-A construção está no começo: por enquanto existem o acesso (entrada, cadastro da empresa, senha esquecida e sessão), o cadastro de pessoas e equipes e o envio de documentos, que são lidos e indexados para as perguntas que virão.
+A construção está no começo: por enquanto existem o acesso (entrada, cadastro da empresa, senha esquecida e sessão), o cadastro de pessoas e equipes, o envio de documentos, que são lidos e indexados, e o assistente, que responde perguntas com base neles.
 
 ## Requisitos
 
@@ -71,6 +71,23 @@ A fila fica no banco. Se a API parar no meio, o documento volta à fila; se ela 
 
 PDF digitalizado, só com imagens, não é aceito. Tabela de PDF é lida linha a linha quando as linhas da grade estão desenhadas; sem elas, é lida como texto comum. No DOCX, o número da página é aproximado, porque o formato não o guarda.
 
+## Assistente
+
+Cada pergunta é comparada com os documentos vigentes e indexados da equipe. Os parágrafos mais próximos vão numerados ao Gemini, que responde só com eles e diz quais usou. A API confere cada citação: a que aponta para um parágrafo que não foi enviado é apagada, e uma resposta sem nenhuma citação válida vira "Não encontrei essa informação nos documentos vigentes da equipe.". Sem nenhum parágrafo próximo, o Gemini nem é chamado.
+
+A pergunta também é enviada ao Gemini: vale para ela o mesmo cuidado dos documentos.
+
+A mesma pergunta, na mesma equipe, reaproveita a resposta anterior enquanto as fontes dela valerem e nenhum documento novo tiver entrado. Para comparar modelos, desligue com `Assistente__ReaproveitarRespostas=false`.
+
+| O que falhou | O que acontece |
+| --- | --- |
+| Recusa passageira do Gemini, ou resposta fora do formato | Uma nova tentativa: em 2 segundos se o serviço está sobrecarregado (503), ou no tempo pedido se for de até 3 segundos. Depois, 503 |
+| Cota esgotada, chave ou modelo errado | 503. Chave e modelo geram também log crítico |
+| Mais de 30 segundos no total | 504 |
+| Mais de 10 perguntas da mesma pessoa em um minuto | 429 |
+
+Nenhuma dessas falhas grava a consulta. Para calibrar `Assistente__LimiteDeDistancia`, o log traz, a cada busca, quantos blocos vieram, a menor e a maior distância e o tempo, sem nenhum texto.
+
 ## Banco de dados
 
 A API usa um papel sem permissão para criar ou alterar tabelas, `gestia_app`. O script, as migrations e o seed usam outro, o dono das tabelas, que é sempre o mesmo nos três passos. Ele vai em `ConnectionStrings__Migracoes`.
@@ -103,7 +120,7 @@ Para criar uma migration depois de mudar o modelo:
 dotnet ef migrations add NomeDoEfeito --project src/Plataforma.Infrastructure --output-dir Banco/Migrations
 ```
 
-**3. Dados de demonstração**, opcionais. Empresas, equipes, documentos e pessoas fictícias, todas com a senha de `Seed__Senha`. Dos documentos entra só o cadastro, sem arquivo para abrir, menos o "Manual de Assinatura Digital": o seed envia um PDF dele ao Storage, e a API o indexa quando rodar:
+**3. Dados de demonstração**, opcionais. Empresas, equipes, documentos e pessoas fictícias, todas com a senha de `Seed__Senha`, e algumas perguntas já respondidas pelo assistente. O seed envia ao Storage um arquivo simples por documento. O "Manual de Assinatura Digital" fica na fila, e a API o indexa quando rodar:
 
 ```sh
 dotnet run --project src/Plataforma.Api -- seed
@@ -117,7 +134,16 @@ O destino é o banco de `ConnectionStrings__Migracoes`. Se ele não estiver nest
 dotnet run --project src/Plataforma.Api -- seed --destino host/banco
 ```
 
-O arquivo vai para o Storage das variáveis `Supabase__`. Sem elas, ou com o banco nesta máquina e o Storage fora dela, o comando avisa, grava só o cadastro e segue. Rodar de novo com o Storage certo envia o arquivo que faltou, desde que a API ainda não tenha tentado indexá-lo.
+Os arquivos vão para o Storage das variáveis `Supabase__`. Sem elas, ou com o banco nesta máquina e o Storage fora dela, o comando avisa, grava só o banco e segue. Rodar de novo com o Storage certo envia os que faltaram, menos o do "Manual de Assinatura Digital", se a API já tiver tentado indexá-lo.
+
+O seed não usa o Gemini. Os vetores da busca vêm de `src/Plataforma.Infrastructure/Seed/vetores.json`, que vai junto com o código. Sem esse arquivo, ou com vetores de outro modelo, o seed avisa e grava o resto: o histórico e as sugestões aparecem, mas uma pergunta nova não acha esses documentos. Se o modelo ou os textos da demonstração mudarem, gere o arquivo de novo, com a chave e o modelo das variáveis `Gemini__` e cerca de dez pedidos, e rode o seed em um banco vazio, porque ele não troca os vetores já gravados:
+
+```sh
+dotnet run --project src/Plataforma.Api -- seed --gerar-vetores ../Plataforma.Infrastructure/Seed/vetores.json
+dotnet run --project src/Plataforma.Api -- seed
+```
+
+O caminho conta a partir de `src/Plataforma.Api`, que é onde o `dotnet run` executa a API.
 
 O seed também se recusa a rodar com `ASPNETCORE_ENVIRONMENT=Production`. O `dotnet run` acima não chega a esse caso, porque o perfil de execução do projeto sempre define `Development`. Para usar o ambiente definido no terminal, acrescente `--no-launch-profile` antes de `--`.
 

@@ -8,19 +8,18 @@ public static class Problemas
 {
     public const string TipoDeConteudo = "application/problem+json";
 
-    public static Problema De(Falha falha) => Criar(
-        falha.Tipo switch
-        {
-            TipoFalha.Validacao => StatusCodes.Status400BadRequest,
-            TipoFalha.NaoAutenticado => StatusCodes.Status401Unauthorized,
-            TipoFalha.SemPermissao => StatusCodes.Status403Forbidden,
-            TipoFalha.NaoEncontrado => StatusCodes.Status404NotFound,
-            TipoFalha.Conflito => StatusCodes.Status409Conflict,
-            TipoFalha.ArmazenamentoIndisponivel => StatusCodes.Status503ServiceUnavailable,
-            TipoFalha.TempoEsgotado => StatusCodes.Status504GatewayTimeout,
-            _ => throw new ArgumentOutOfRangeException(nameof(falha), falha.Tipo, null),
-        },
-        falha.Detalhe) with
+    public static Problema De(Falha falha) => (falha.Tipo switch
+    {
+        TipoFalha.Validacao => Criar(StatusCodes.Status400BadRequest, falha.Detalhe),
+        TipoFalha.NaoAutenticado => Criar(StatusCodes.Status401Unauthorized, falha.Detalhe),
+        TipoFalha.SemPermissao => Criar(StatusCodes.Status403Forbidden, falha.Detalhe),
+        TipoFalha.NaoEncontrado => Criar(StatusCodes.Status404NotFound, falha.Detalhe),
+        TipoFalha.Conflito => Criar(StatusCodes.Status409Conflict, falha.Detalhe),
+        TipoFalha.ArmazenamentoIndisponivel => ForaDoAr("Armazenamento indisponível", falha.Detalhe),
+        TipoFalha.AssistenteIndisponivel => ForaDoAr("Assistente indisponível", falha.Detalhe),
+        TipoFalha.TempoEsgotado => Criar(StatusCodes.Status504GatewayTimeout, falha.Detalhe),
+        _ => throw new ArgumentOutOfRangeException(nameof(falha), falha.Tipo, null),
+    }) with
     {
         Errors = falha.Erros,
         Codigo = falha.Codigo,
@@ -56,6 +55,10 @@ public static class Problemas
         Detail = detalhe,
     };
 
+    /// <summary>O título diz qual dos serviços externos falhou: o status é o mesmo.</summary>
+    private static Problema ForaDoAr(string titulo, string detalhe) =>
+        new(StatusCodes.Status503ServiceUnavailable, titulo) { Detail = detalhe };
+
     private static string Titulo(int status) => status switch
     {
         400 => "Dados inválidos",
@@ -67,7 +70,6 @@ public static class Problemas
         415 => "Formato não aceito",
         429 => "Muitas tentativas",
         500 => "Erro interno",
-        503 => "Armazenamento indisponível",
         504 => "Tempo esgotado",
         _ => "Erro",
     };

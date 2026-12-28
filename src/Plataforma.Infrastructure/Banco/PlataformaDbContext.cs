@@ -4,6 +4,7 @@ using Npgsql;
 using Plataforma.Application.Banco;
 using Plataforma.Application.Comum;
 using Plataforma.Domain.Auditoria;
+using Plataforma.Domain.Consultas;
 using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Organizacoes;
@@ -37,6 +38,10 @@ public sealed class PlataformaDbContext(
     public DbSet<BlocoBusca> BlocosBusca => Set<BlocoBusca>();
 
     public DbSet<PerguntaSugerida> PerguntasSugeridas => Set<PerguntaSugerida>();
+
+    public DbSet<Consulta> Consultas => Set<Consulta>();
+
+    public DbSet<CitacaoConsulta> CitacoesConsulta => Set<CitacaoConsulta>();
 
     public DbSet<LogAuditoria> LogsAuditoria => Set<LogAuditoria>();
 
@@ -79,6 +84,26 @@ public sealed class PlataformaDbContext(
         return Database.ExecuteSqlAsync(
             $"""SELECT 1 FROM gestia."Equipe" WHERE "Id" = {equipeId} FOR NO KEY UPDATE""",
             cancelamento);
+    }
+
+    public async Task<int> TravarVigentesAsync(
+        Guid equipeId, IReadOnlyCollection<Guid> documentoIds, CancellationToken cancelamento)
+    {
+        ExigirTransacao();
+        // Sempre na mesma ordem, para dois pedidos não travarem um ao outro.
+        var travados = await Database.SqlQuery<Guid>(
+            $"""
+            SELECT d."Id" FROM gestia."Documento" d
+            JOIN gestia."Equipe" e ON e."Id" = d."EquipeId"
+            WHERE d."Id" = ANY({documentoIds.ToArray()})
+              AND d."EquipeId" = {equipeId}
+              AND e."OrganizacaoId" = {EmpresaId}
+              AND d."Status" = 'Vigente'
+              AND d."StatusIndexacao" = 'Indexado'
+            ORDER BY d."Id"
+            FOR SHARE OF d
+            """).ToListAsync(cancelamento);
+        return travados.Count;
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configuracao)
@@ -136,5 +161,10 @@ public sealed class PlataformaDbContext(
         modelo.Entity<PerguntaSugerida>().HasQueryFilter(
             Filtros.Organizacao,
             x => EmpresaId != null && x.Documento.Equipe.OrganizacaoId == EmpresaId);
+        modelo.Entity<Consulta>().HasQueryFilter(
+            Filtros.Organizacao, x => EmpresaId != null && x.Equipe.OrganizacaoId == EmpresaId);
+        modelo.Entity<CitacaoConsulta>().HasQueryFilter(
+            Filtros.Organizacao,
+            x => EmpresaId != null && x.Consulta.Equipe.OrganizacaoId == EmpresaId);
     }
 }

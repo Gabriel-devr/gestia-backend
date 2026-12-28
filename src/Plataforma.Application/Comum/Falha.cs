@@ -8,6 +8,7 @@ public enum TipoFalha
     NaoEncontrado,
     Conflito,
     ArmazenamentoIndisponivel,
+    AssistenteIndisponivel,
     TempoEsgotado,
 }
 

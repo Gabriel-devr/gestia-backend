@@ -9,4 +9,7 @@ public interface IGeradorEmbedding
     /// posições. Texto além do limite do modelo seria cortado sem aviso: quem chama cuida do tamanho.
     /// </summary>
     Task<float[]> DoDocumentoAsync(string titulo, string texto, CancellationToken cancelamento);
+
+    /// <summary>Vetor de uma pergunta, comparável com o das partes de documento que a respondem.</summary>
+    Task<float[]> DaPerguntaAsync(string pergunta, CancellationToken cancelamento);
 }

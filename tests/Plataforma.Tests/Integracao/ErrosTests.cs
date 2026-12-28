@@ -41,6 +41,7 @@ public sealed class ErrosTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
     [InlineData("NaoEncontrado", 404, "Não encontrado")]
     [InlineData("Conflito", 409, "Conflito")]
     [InlineData("ArmazenamentoIndisponivel", 503, "Armazenamento indisponível")]
+    [InlineData("AssistenteIndisponivel", 503, "Assistente indisponível")]
     [InlineData("TempoEsgotado", 504, "Tempo esgotado")]
     public async Task Falha_da_regra_vira_o_status_com_codigo(string tipo, int status, string titulo)
     {

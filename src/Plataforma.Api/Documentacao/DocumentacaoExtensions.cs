@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 using Plataforma.Api.Erros;
 using Plataforma.Application.Acesso;
+using Plataforma.Application.Assistente;
 using Plataforma.Application.Documentos;
 using Plataforma.Application.Equipes;
 using Plataforma.Application.Usuarios;
@@ -25,6 +26,7 @@ internal static class DocumentacaoExtensions
         [typeof(UsuarioLogado)] = "Usuario",
         [typeof(Membro)] = "MembroEquipe",
         [typeof(DocumentoDaEquipe)] = "Documento",
+        [typeof(ConsultaDaEquipe)] = "Consulta",
     };
 
     /// <summary>
@@ -47,6 +49,7 @@ internal static class DocumentacaoExtensions
         nameof(TrocarSenha),
         nameof(MudarSituacao),
         nameof(MudarStatusDoDocumento),
+        nameof(Perguntar),
     ];
 
     /// <summary>
@@ -215,6 +218,11 @@ internal static class DocumentacaoExtensions
                 Type = JsonSchemaType.Array,
                 Items = new OpenApiSchema { Type = JsonSchemaType.String },
             };
+        }
+
+        else if (tipo.IsAssignableTo(typeof(IEnumerable<string>)))
+        {
+            esquema.Items = new OpenApiSchema { Type = JsonSchemaType.String };
         }
 
         if (contexto.JsonPropertyInfo is { } campo

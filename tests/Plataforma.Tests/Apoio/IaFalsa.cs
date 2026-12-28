@@ -12,10 +12,16 @@ public sealed class IaFalsa : IGeradorEmbedding, IClienteLlm, IModelosDeIa
 
     public ConcurrentQueue<(string Titulo, string Texto)> Textos { get; } = new();
 
+    /// <summary>Perguntas transformadas em vetor.</summary>
+    public ConcurrentQueue<string> Perguntas { get; } = new();
+
     public ConcurrentQueue<PedidoAoLlm> Pedidos { get; } = new();
 
     /// <summary>Roda a cada vetor pedido, com a posição do pedido a partir de 1.</summary>
     public Func<int, CancellationToken, Task>? NoEmbedding { get; set; }
+
+    /// <summary>Sem ele, toda pergunta aponta para o eixo 0.</summary>
+    public Func<CancellationToken, Task<float[]>>? NaPergunta { get; set; }
 
     public Func<CancellationToken, Task<string>>? NoLlm { get; set; }
 
@@ -24,8 +30,10 @@ public sealed class IaFalsa : IGeradorEmbedding, IClienteLlm, IModelosDeIa
     public void Reiniciar()
     {
         Textos.Clear();
+        Perguntas.Clear();
         Pedidos.Clear();
         NoEmbedding = null;
+        NaPergunta = null;
         NoLlm = null;
     }
 
@@ -40,6 +48,13 @@ public sealed class IaFalsa : IGeradorEmbedding, IClienteLlm, IModelosDeIa
         }
 
         return Exemplos.Vetor(Textos.Count % 768);
+    }
+
+    public async Task<float[]> DaPerguntaAsync(string pergunta, CancellationToken cancelamento)
+    {
+        cancelamento.ThrowIfCancellationRequested();
+        Perguntas.Enqueue(pergunta);
+        return NaPergunta is { } acao ? await acao(cancelamento) : Exemplos.Vetor(0);
     }
 
     public async Task<string> GerarJsonAsync(PedidoAoLlm pedido, CancellationToken cancelamento)

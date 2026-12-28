@@ -69,6 +69,65 @@ namespace Plataforma.Infrastructure.Banco.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Plataforma.Domain.Consultas.CitacaoConsulta", b =>
+                {
+                    b.Property<Guid>("ConsultaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TrechoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EquipeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ConsultaId", "TrechoId");
+
+                    b.HasIndex("ConsultaId", "Ordem")
+                        .IsUnique();
+
+                    b.ToTable("CitacaoConsulta", "gestia");
+                });
+
+            modelBuilder.Entity("Plataforma.Domain.Consultas.Consulta", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("EncontrouEvidencia")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("EquipeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Pergunta")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Resposta")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EquipeId", "CriadoEm")
+                        .IsDescending(false, true);
+
+                    b.HasIndex("UsuarioId", "EquipeId", "CriadoEm")
+                        .IsDescending(false, false, true);
+
+                    b.ToTable("Consulta", "gestia");
+                });
+
             modelBuilder.Entity("Plataforma.Domain.Documentos.BlocoBusca", b =>
                 {
                     b.Property<Guid>("Id")
@@ -542,6 +601,46 @@ namespace Plataforma.Infrastructure.Banco.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("Plataforma.Domain.Consultas.CitacaoConsulta", b =>
+                {
+                    b.HasOne("Plataforma.Domain.Consultas.Consulta", "Consulta")
+                        .WithMany("Citacoes")
+                        .HasForeignKey("ConsultaId", "EquipeId")
+                        .HasPrincipalKey("Id", "EquipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Plataforma.Domain.Documentos.TrechoDocumento", "Trecho")
+                        .WithMany()
+                        .HasForeignKey("TrechoId", "EquipeId")
+                        .HasPrincipalKey("Id", "EquipeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Consulta");
+
+                    b.Navigation("Trecho");
+                });
+
+            modelBuilder.Entity("Plataforma.Domain.Consultas.Consulta", b =>
+                {
+                    b.HasOne("Plataforma.Domain.Equipes.Equipe", "Equipe")
+                        .WithMany()
+                        .HasForeignKey("EquipeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Plataforma.Domain.Usuarios.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Equipe");
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("Plataforma.Domain.Documentos.BlocoBusca", b =>
                 {
                     b.HasOne("Plataforma.Domain.Documentos.Documento", "Documento")
@@ -663,6 +762,11 @@ namespace Plataforma.Infrastructure.Banco.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Organizacao");
+                });
+
+            modelBuilder.Entity("Plataforma.Domain.Consultas.Consulta", b =>
+                {
+                    b.Navigation("Citacoes");
                 });
 #pragma warning restore 612, 618
         }

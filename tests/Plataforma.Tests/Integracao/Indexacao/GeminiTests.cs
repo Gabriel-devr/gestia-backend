@@ -71,6 +71,24 @@ public sealed class GeminiTests : IAsyncLifetime
         Assert.Matches(@"^Gemini modelo-de-embedding respondeu 200 em \d+ ms\.$", Assert.Single(_log.Linhas));
     }
 
+    [Fact]
+    public async Task Pergunta_vai_marcada_como_pergunta()
+    {
+        var valores = new float[768];
+        valores[0] = 1;
+        _servidor.Responder(
+            200, JsonSerializer.Serialize(new { embedding = new { values = valores } }));
+
+        await _servicos!.GetRequiredService<IGeradorEmbedding>().DaPerguntaAsync(Texto, Cancelamento);
+
+        ConferirJson(
+            $$"""
+            { "content": { "parts": [{ "text": "task: question answering | query: {{Texto}}" }] },
+              "outputDimensionality": 768 }
+            """,
+            Assert.Single(_servidor.Pedidos).Corpo);
+    }
+
     [Theory]
     [InlineData("""{ "embedding": { "values": [1, 2, 3] } }""")]
     [InlineData("""{ "embedding": { "values": "1" } }""")]
@@ -81,7 +99,7 @@ public sealed class GeminiTests : IAsyncLifetime
     {
         _servidor.Responder(200, corpo);
 
-        Assert.Equal(MotivoDaIa.PedidoRecusado, await FalharAsync(PedirVetorAsync));
+        Assert.Equal(MotivoDaIa.RespostaInvalida, await FalharAsync(PedirVetorAsync));
     }
 
     [Fact]
@@ -92,7 +110,7 @@ public sealed class GeminiTests : IAsyncLifetime
             _servidor.Responder(200, $$"""
                 { "embedding": { "values": [{{string.Join(',', Enumerable.Repeat(valor, 768))}}] } }
                 """);
-            Assert.Equal(MotivoDaIa.PedidoRecusado, await FalharAsync(PedirVetorAsync));
+            Assert.Equal(MotivoDaIa.RespostaInvalida, await FalharAsync(PedirVetorAsync));
         }
     }
 
@@ -130,7 +148,7 @@ public sealed class GeminiTests : IAsyncLifetime
     {
         _servidor.Responder(200, corpo);
 
-        Assert.Equal(MotivoDaIa.PedidoRecusado, await FalharAsync(PedirTextoAsync));
+        Assert.Equal(MotivoDaIa.RespostaInvalida, await FalharAsync(PedirTextoAsync));
     }
 
     [Theory]
@@ -161,11 +179,52 @@ public sealed class GeminiTests : IAsyncLifetime
         Assert.Equal(motivo, await FalharAsync(PedirTextoAsync));
     }
 
+    [Theory]
+    [InlineData(null, "", null)]
+    [InlineData("2", "", 2.0)]
+    [InlineData(null, """{ "error": { "details": [{ "reason": "x" }, { "retryDelay": "37.5s" }] } }""", 37.5)]
+    [InlineData(null, """[{ "error": { "details": [{ "retryDelay": "1s" }] } }]""", 1.0)]
+    [InlineData("2", """{ "error": { "details": [{ "retryDelay": "37s" }] } }""", 2.0)]
+    [InlineData(null, """{ "error": { "details": [{ "retryDelay": "logo" }] } }""", null)]
+    [InlineData(null, """{ "error": { "details": [{ "retryDelay": "1e300s" }] } }""", null)]
+    public async Task Recusa_leva_a_espera_que_o_servico_pediu(
+        string? cabecalho, string corpo, double? segundos)
+    {
+        _servidor.AoPedir = contexto =>
+        {
+            contexto.Response.StatusCode = 429;
+            contexto.Response.Headers.RetryAfter = cabecalho;
+            return contexto.Response.WriteAsync(corpo, Cancelamento);
+        };
+
+        var erro = await Assert.ThrowsAsync<IaException>(PedirVetorAsync);
+
+        Assert.Equal(segundos, erro.Espera?.TotalSeconds);
+    }
+
+    [Theory]
+    [InlineData(503, true)]
+    [InlineData(429, false)]
+    [InlineData(500, false)]
+    public async Task So_o_503_conta_como_sobrecarga(int status, bool sobrecarga)
+    {
+        _servidor.AoPedir = contexto =>
+        {
+            contexto.Response.StatusCode = status;
+            contexto.Response.Headers.RetryAfter = "30";
+            return Task.CompletedTask;
+        };
+
+        var erro = await Assert.ThrowsAsync<IaException>(PedirVetorAsync);
+
+        Assert.Equal((MotivoDaIa.Indisponivel, sobrecarga), (erro.Motivo, erro.Sobrecarga));
+    }
+
     [Fact]
     public async Task Servico_lento_fora_do_ar_ou_com_resposta_enorme()
     {
         _servidor.Responder(200, new string(' ', 2 * 1024 * 1024));
-        Assert.Equal(MotivoDaIa.PedidoRecusado, await FalharAsync(PedirVetorAsync));
+        Assert.Equal(MotivoDaIa.RespostaInvalida, await FalharAsync(PedirVetorAsync));
 
         _servidor.AoPedir = contexto =>
             Task.Delay(TimeSpan.FromSeconds(30), contexto.RequestAborted);

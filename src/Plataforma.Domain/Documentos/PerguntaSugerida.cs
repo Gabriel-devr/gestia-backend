@@ -5,9 +5,10 @@ public sealed class PerguntaSugerida
 {
     public const int TamanhoPergunta = 300;
 
-    public PerguntaSugerida(Documento documento, string pergunta, DateTimeOffset criadoEm)
+    public PerguntaSugerida(
+        Documento documento, string pergunta, DateTimeOffset criadoEm, Guid? id = null)
     {
-        Id = Guid.CreateVersion7();
+        Id = id ?? Guid.CreateVersion7();
         DocumentoId = documento.Id;
         EquipeId = documento.EquipeId;
         Pergunta = pergunta;

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Plataforma.Domain.Consultas;
 using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Organizacoes;
@@ -31,6 +32,10 @@ public interface IBanco
 
     DbSet<PerguntaSugerida> PerguntasSugeridas { get; }
 
+    DbSet<Consulta> Consultas { get; }
+
+    DbSet<CitacaoConsulta> CitacoesConsulta { get; }
+
     /// <summary>Para abrir transações.</summary>
     DatabaseFacade Database { get; }
 
@@ -48,6 +53,13 @@ public interface IBanco
     /// vez, em vez de decidir com uma lista que outro pedido está mudando.
     /// </summary>
     Task TravarEquipeAsync(Guid equipeId, CancellationToken cancelamento);
+
+    /// <summary>
+    /// Trava os documentos da equipe que ainda servem às respostas, até o fim da transação aberta, e diz
+    /// quantos são. Quem quiser revogar ou substituir um deles espera a vez.
+    /// </summary>
+    Task<int> TravarVigentesAsync(
+        Guid equipeId, IReadOnlyCollection<Guid> documentoIds, CancellationToken cancelamento);
 }
 
 public enum TravaDeUsuario

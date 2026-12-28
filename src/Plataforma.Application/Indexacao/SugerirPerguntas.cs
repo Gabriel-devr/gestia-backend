@@ -76,7 +76,7 @@ public sealed class SugerirPerguntas(IClienteLlm llm)
                 || !json.RootElement.TryGetProperty("perguntas", out var perguntas)
                 || perguntas.ValueKind != JsonValueKind.Array)
             {
-                throw new IaException(MotivoDaIa.PedidoRecusado);
+                throw new IaException(MotivoDaIa.RespostaInvalida);
             }
 
             return
@@ -91,7 +91,7 @@ public sealed class SugerirPerguntas(IClienteLlm llm)
         }
         catch (Exception erro) when (erro is JsonException or InvalidOperationException)
         {
-            throw new IaException(MotivoDaIa.PedidoRecusado);
+            throw new IaException(MotivoDaIa.RespostaInvalida);
         }
     }
 

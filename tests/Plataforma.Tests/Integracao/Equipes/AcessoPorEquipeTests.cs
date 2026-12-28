@@ -70,6 +70,11 @@ public sealed class AcessoPorEquipeTests(ApiComBanco api) : IClassFixture<ApiCom
     [InlineData("POST", "/equipes/{equipe}/documentos/{documento}/substituir", 400, 400, 403, 403, 404)]
     [InlineData("PATCH", "/equipes/{equipe}/documentos/{documento}/status", 400, 400, 403, 403, 404)]
     [InlineData("GET", "/equipes/{equipe}/documentos/{documento}/arquivo", 200, 200, 403, 200, 404)]
+    [InlineData("GET", "/equipes/{equipe}/consultas", 200, 200, 403, 200, 404)]
+    [InlineData("POST", "/equipes/{equipe}/consultas", 400, 400, 403, 400, 404)]
+    [InlineData("GET", "/equipes/{equipe}/consultas/sugestoes", 200, 200, 403, 200, 404)]
+    [InlineData("GET", "/equipes/{equipe}/consultas/trechos-citados", 200, 200, 403, 200, 404)]
+    [InlineData("GET", "/equipes/{equipe}/consultas/{documento}", 404, 404, 403, 404, 404)]
     [InlineData("GET", "/usuarios", 200, 403, 403, 403, 200)]
     [InlineData("GET", "/usuarios/opcoes", 200, 200, 200, 403, 200)]
     [InlineData("POST", "/usuarios", 400, 400, 400, 403, 400)]
@@ -122,7 +127,7 @@ public sealed class AcessoPorEquipeTests(ApiComBanco api) : IClassFixture<ApiCom
                 .All(a => !foraDaEmpresa.Contains(a.Policy)))
             .ToList();
 
-        Assert.True(rotas.Count >= 17);
+        Assert.True(rotas.Count >= 22);
         foreach (var rota in rotas)
         {
             // Um id que existe, para um 404 não se passar por recusa.

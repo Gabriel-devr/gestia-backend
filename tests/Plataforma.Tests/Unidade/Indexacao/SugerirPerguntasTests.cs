@@ -69,7 +69,7 @@ public sealed class SugerirPerguntasTests
 
         var erro = await Assert.ThrowsAsync<IaException>(() => SugerirAsync("Texto"));
 
-        Assert.Equal(MotivoDaIa.PedidoRecusado, erro.Motivo);
+        Assert.Equal(MotivoDaIa.RespostaInvalida, erro.Motivo);
     }
 
     private Task<IReadOnlyList<string>> SugerirAsync(string texto) =>
