@@ -1,5 +1,7 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions;
+using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 using Plataforma.Application.Banco;
 using Plataforma.Application.Comum;
@@ -10,6 +12,7 @@ using Plataforma.Domain.Decisoes;
 using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Organizacoes;
+using Plataforma.Domain.Relatorios;
 using Plataforma.Domain.Usuarios;
 
 namespace Plataforma.Infrastructure.Banco;
@@ -49,6 +52,8 @@ public sealed class PlataformaDbContext(
 
     public DbSet<Acao> Acoes => Set<Acao>();
 
+    public DbSet<Relatorio> Relatorios => Set<Relatorio>();
+
     public DbSet<LogAuditoria> LogsAuditoria => Set<LogAuditoria>();
 
     // O EF lê esta propriedade a cada consulta, e não só ao montar o modelo.
@@ -70,6 +75,9 @@ public sealed class PlataformaDbContext(
             throw new RegistroRepetidoException(recusa.ConstraintName, recusa);
         }
     }
+
+    public Task<IDbContextTransaction> AbrirLeituraAsync(CancellationToken cancelamento) =>
+        Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancelamento);
 
     public Task TravarUsuarioAsync(
         Guid usuarioId, TravaDeUsuario trava, CancellationToken cancelamento)
@@ -179,5 +187,10 @@ public sealed class PlataformaDbContext(
             x => EmpresaId != null && x.Decisao.Equipe.OrganizacaoId == EmpresaId);
         modelo.Entity<Acao>().HasQueryFilter(
             Filtros.Organizacao, x => EmpresaId != null && x.Equipe.OrganizacaoId == EmpresaId);
+        modelo.Entity<Relatorio>().HasQueryFilter(
+            Filtros.Organizacao, x => EmpresaId != null && x.Equipe.OrganizacaoId == EmpresaId);
+        modelo.Entity<RelatorioFonte>().HasQueryFilter(
+            Filtros.Organizacao,
+            x => EmpresaId != null && x.Relatorio.Equipe.OrganizacaoId == EmpresaId);
     }
 }

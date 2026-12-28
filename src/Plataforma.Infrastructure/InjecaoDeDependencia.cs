@@ -76,8 +76,8 @@ public static class InjecaoDeDependencia
             .Bind(config.GetSection("Assistente"))
             .Validate(
                 o => o.Validas,
-                "Assistente__LimiteDeDistancia aceita de 0 a 2, sem o zero, e Assistente__Prazo, até 5 "
-                    + "minutos.")
+                "Assistente__LimiteDeDistancia aceita de 0 a 2, sem o zero, e Assistente__Prazo e "
+                    + "Assistente__PrazoDoRelatorio, até 5 minutos.")
             .ValidateOnStart();
         services.AddScoped<IBuscaDeBlocos, BuscaDeBlocos>();
 
@@ -113,6 +113,7 @@ public static class InjecaoDeDependencia
             .Validate(
                 o => OpcoesGemini.ModeloValido(o.ModeloEmbedding),
                 "Gemini__ModeloEmbedding é obrigatória e leva só o nome do modelo.")
+            .Validate(o => o.PrazoDoChatValido, "Gemini__PrazoDoChat aceita até 5 minutos.")
             .ValidateOnStart();
         services.AddHttpClient<Gemini>(Gemini.Configurar).SemRastroDaChave();
         services.AddTransient<IGeradorEmbedding>(sp => sp.GetRequiredService<Gemini>());

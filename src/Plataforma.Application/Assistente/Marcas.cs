@@ -45,6 +45,19 @@ public static partial class Marcas
     public static string Neutralizar(string texto) =>
         Marca().Replace(texto, m => m.Value.Replace('[', '(').Replace(']', ')'));
 
+    /// <summary>
+    /// O texto sem as marcas, para quem precisa ler os números que sobram. Uma marca que não vira citação na
+    /// tela continua nele.
+    /// </summary>
+    public static string Retirar(string texto, int enviados)
+    {
+        var (novo, citados) = Renumerar(texto, [], enviados);
+        return Numerada().Replace(
+            novo,
+            m => int.TryParse(m.Groups[1].Value, CultureInfo.InvariantCulture, out var n)
+                && n >= 1 && n <= citados.Count ? " " : m.Value);
+    }
+
     /// <summary>"1-3" vira 1, 2 e 3, também se vier como "3-1". Só até o que foi enviado.</summary>
     private static IEnumerable<int> Expandir(Match parte, int enviados)
     {
@@ -62,6 +75,10 @@ public static partial class Marcas
     /// <summary>Também "[1, 2]" e "[1-2]", que o modelo escreve às vezes.</summary>
     [GeneratedRegex(@"\s*\[\s*[0-9]+(?:\s*(?:[,;–-]|e)\s*[0-9]+)*\s*\]", RegexOptions.CultureInvariant)]
     private static partial Regex Marca();
+
+    /// <summary>Do jeito que <see cref="Renumerar"/> escreve.</summary>
+    [GeneratedRegex(@"\[([0-9]+)\]", RegexOptions.CultureInvariant)]
+    private static partial Regex Numerada();
 
     /// <summary>Um número, ou os dois de um intervalo.</summary>
     [GeneratedRegex(@"([0-9]+)(?:\s*[–-]\s*([0-9]+))?", RegexOptions.CultureInvariant)]

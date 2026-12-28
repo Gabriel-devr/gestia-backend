@@ -3,6 +3,7 @@ using Plataforma.Domain.Decisoes;
 using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Organizacoes;
+using Plataforma.Domain.Relatorios;
 using Plataforma.Domain.Usuarios;
 
 namespace Plataforma.Infrastructure.Auditoria;
@@ -60,6 +61,13 @@ internal sealed record CamposAuditados(
                 nameof(Acao.ResponsavelId),
                 nameof(Acao.Prazo),
                 nameof(Acao.Status),
+            ]),
+            [typeof(Relatorio)] = new(
+            [
+                nameof(Relatorio.EquipeId),
+                nameof(Relatorio.Tipo),
+                nameof(Relatorio.PeriodoInicio),
+                nameof(Relatorio.PeriodoFim),
             ]),
         };
 }
