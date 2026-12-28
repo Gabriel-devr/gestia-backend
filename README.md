@@ -2,7 +2,7 @@
 
 API da Gestia, um sistema para equipes guardarem documentos, consultarem o conteúdo deles por perguntas e registrarem decisões e ações. Feita em C# com ASP.NET Core; o front-end é uma aplicação Angular em outro repositório.
 
-A construção está no começo: por enquanto existem o acesso (entrada, cadastro da empresa, senha esquecida e sessão), o cadastro de pessoas e equipes, o envio de documentos, que são lidos e indexados, o assistente, que responde perguntas com base neles, as decisões, as ações, os painéis e os relatórios de período.
+A API cobre o acesso (entrada, cadastro da empresa, senha esquecida e sessão), o cadastro de pessoas e equipes, o envio de documentos, que são lidos e indexados, o assistente, que responde perguntas com base neles, as decisões, as ações, os painéis, os relatórios de período e a administração das empresas pelo dono da plataforma.
 
 ## Requisitos
 
@@ -34,11 +34,20 @@ Toda rota exige um token de acesso, menos as de entrada, cadastro, senha e sess�
 | --- | --- |
 | O token de acesso vence | `POST /api/auth/renovar` troca o cookie e devolve outro. Reusar um cookie já trocado encerra a sessão, com 30 segundos de tolerância para duas abas |
 | Senha redefinida, conta desativada pelo Admin ou saída | A sessão para de valer na hora |
+| Empresa suspensa | Ninguém dela entra, e as sessões abertas são recusadas na hora. Elas não são encerradas: se a empresa for reativada, voltam a valer as que ainda estiverem no prazo |
 | Conta desativada ou empresa suspensa direto no banco | A API pode levar até um minuto para recusar o token de acesso. A renovação é recusada na hora |
 
 **Senha esquecida.** Ainda não há envio de e-mail: o link aparece no log da API. Quem lê o log consegue trocar a senha da pessoa enquanto o link valer, por até uma hora. Por isso, restrinja o acesso ao log.
 
 **Papéis.** O Admin cuida da empresa inteira, e o Diretor, das equipes que dirige. O papel em cada equipe é lido do banco a cada pedido, então encerrar um vínculo tira o acesso na hora. Equipe de outra empresa responde 404, como se não existisse; da própria empresa, sem o papel exigido, 403.
+
+## Plataforma
+
+O SuperAdmin é o dono da plataforma e não pertence a nenhuma empresa. Ele lista as empresas, com o cadastro e três contadores (pessoas, documentos e consultas no mês, no fuso de `Fuso`), e suspende ou reativa cada uma. Toda rota de empresa responde 403 para ele: nenhum nome de pessoa, documento ou pergunta chega até lá. As duas rotas da plataforma respondem 403 para os outros papéis.
+
+A suspensão corta o acesso das pessoas, e não o que já estava em andamento: um documento na fila é indexado assim mesmo. Cada mudança de status fica na auditoria, com quem a fez.
+
+Nenhuma rota cria um SuperAdmin. Hoje, só os dados de demonstração trazem um.
 
 ## Documentos
 
