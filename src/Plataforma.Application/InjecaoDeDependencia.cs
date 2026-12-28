@@ -1,6 +1,8 @@
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using Plataforma.Application.Acesso;
+using Plataforma.Application.Equipes;
+using Plataforma.Application.Usuarios;
 
 namespace Plataforma.Application;
 
@@ -12,6 +14,11 @@ public static class InjecaoDeDependencia
         services.AddSingleton<IValidator<CadastrarEmpresa>, ValidadorDeCadastro>();
         services.AddSingleton<IValidator<EsqueciSenha>, ValidadorDeEsqueciSenha>();
         services.AddSingleton<IValidator<RedefinirSenhaComToken>, ValidadorDeRedefinirSenha>();
+        services.AddSingleton<IValidator<CriarEquipe>, ValidadorDeCriarEquipe>();
+        services.AddSingleton<IValidator<EditarEquipe>, ValidadorDeEditarEquipe>();
+        services.AddSingleton<IValidator<CadastrarMembro>, ValidadorDeCadastrarMembro>();
+        services.AddSingleton<IValidator<TrocarSenha>, ValidadorDeTrocarSenha>();
+        services.AddSingleton<IValidator<MudarSituacao>, ValidadorDeMudarSituacao>();
 
         services.AddSingleton<CacheDeSessoes>();
         services.AddSingleton<PedidosDeNovaSenha>();
@@ -25,6 +32,18 @@ public static class InjecaoDeDependencia
         services.AddScoped<RenovarSessao>();
         services.AddScoped<Sair>();
         services.AddScoped<ConsultarUsuarioAtual>();
+
+        services.AddScoped<EquipeAtual>();
+        services.AddScoped<ConsultarEquipes>();
+        services.AddScoped<FormarEquipe>();
+        services.AddScoped<AlterarEquipe>();
+        services.AddScoped<IncluirMembro>();
+        services.AddScoped<EncerrarVinculo>();
+
+        services.AddScoped<ConsultarPessoas>();
+        services.AddScoped<CadastrarPessoa>();
+        services.AddScoped<TrocarSenhaDeOutro>();
+        services.AddScoped<AlterarSituacao>();
         return services;
     }
 }

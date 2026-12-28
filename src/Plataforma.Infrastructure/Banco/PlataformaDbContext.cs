@@ -53,11 +53,7 @@ public sealed class PlataformaDbContext(
     public Task TravarUsuarioAsync(
         Guid usuarioId, TravaDeUsuario trava, CancellationToken cancelamento)
     {
-        if (Database.CurrentTransaction is null)
-        {
-            throw new InvalidOperationException("Fora de uma transação, a trava não dura nada.");
-        }
-
+        ExigirTransacao();
         return trava == TravaDeUsuario.Exclusiva
             ? Database.ExecuteSqlAsync(
                 $"""SELECT 1 FROM gestia."Usuario" WHERE "Id" = {usuarioId} FOR NO KEY UPDATE""",
@@ -65,6 +61,14 @@ public sealed class PlataformaDbContext(
             : Database.ExecuteSqlAsync(
                 $"""SELECT 1 FROM gestia."Usuario" WHERE "Id" = {usuarioId} FOR SHARE""",
                 cancelamento);
+    }
+
+    public Task TravarEquipeAsync(Guid equipeId, CancellationToken cancelamento)
+    {
+        ExigirTransacao();
+        return Database.ExecuteSqlAsync(
+            $"""SELECT 1 FROM gestia."Equipe" WHERE "Id" = {equipeId} FOR NO KEY UPDATE""",
+            cancelamento);
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configuracao)
@@ -79,6 +83,14 @@ public sealed class PlataformaDbContext(
         modelo.HasDefaultSchema(Esquema);
         modelo.ApplyConfigurationsFromAssembly(typeof(PlataformaDbContext).Assembly);
         FiltrarPorEmpresa(modelo);
+    }
+
+    private void ExigirTransacao()
+    {
+        if (Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("Fora de uma transação, a trava não dura nada.");
+        }
     }
 
     /// <summary>

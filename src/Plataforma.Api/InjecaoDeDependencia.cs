@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.Options;
@@ -72,6 +73,9 @@ public static class InjecaoDeDependencia
         services.AddScoped<IUsuarioAtual>(sp => sp.GetRequiredService<UsuarioDoPedido>());
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
         services.AddAuthorization(Politicas.Configurar);
+        services.AddScoped<IAuthorizationHandler, AutorizacaoPorEquipe>();
+        services.AddScoped<IAuthorizationHandler, AutorizacaoDeQuemDirige>();
+        services.AddSingleton<IAuthorizationMiddlewareResultHandler, RespostaDaAutorizacao>();
 
         services.AddOptions<OpcoesLimites>()
             .Bind(config.GetSection("Limites"))

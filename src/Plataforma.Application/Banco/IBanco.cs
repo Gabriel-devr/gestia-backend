@@ -33,6 +33,12 @@ public interface IBanco
     /// abre ou renova, a compartilhada: assim, nenhuma sessão nasce no meio de um encerramento.
     /// </summary>
     Task TravarUsuarioAsync(Guid usuarioId, TravaDeUsuario trava, CancellationToken cancelamento);
+
+    /// <summary>
+    /// Trava a equipe até o fim da transação aberta. Quem depende da lista inteira de membros espera a
+    /// vez, em vez de decidir com uma lista que outro pedido está mudando.
+    /// </summary>
+    Task TravarEquipeAsync(Guid equipeId, CancellationToken cancelamento);
 }
 
 public enum TravaDeUsuario
