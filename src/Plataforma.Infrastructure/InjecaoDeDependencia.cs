@@ -6,7 +6,9 @@ using Microsoft.Extensions.Options;
 using Plataforma.Application.Acesso;
 using Plataforma.Application.Banco;
 using Plataforma.Application.Comum;
+using Plataforma.Application.Documentos;
 using Plataforma.Infrastructure.Acesso;
+using Plataforma.Infrastructure.Arquivos;
 using Plataforma.Infrastructure.Auditoria;
 using Plataforma.Infrastructure.Banco;
 using Plataforma.Infrastructure.Tempo;
@@ -61,6 +63,27 @@ public static class InjecaoDeDependencia
         services.AddSingleton<ISenhas, Senhas>();
         services.AddSingleton<IEnviadorEmail, EmailNoLog>();
         services.AddHostedService<EnvioDeNovaSenha>();
+
+        services.AddOptions<OpcoesSupabase>()
+            .Bind(config.GetSection("Supabase"))
+            .Validate(
+                o => o.UrlValida,
+                "Supabase__Url é obrigatória e precisa ser um endereço https sem caminho. Só nesta "
+                    + "máquina pode ser http.")
+            .Validate(
+                o => o.ServiceKeyValida,
+                "Supabase__ServiceKey é obrigatória e não aceita espaço nem quebra de linha.")
+            .Validate(o => !string.IsNullOrWhiteSpace(o.Bucket), "Supabase__Bucket é obrigatória.")
+            .ValidateOnStart();
+        // O registro padrão do HttpClient escreve o endereço de cada pedido, e o redirecionamento levaria
+        // a chave a outro servidor.
+        services.AddHttpClient<IArmazenamento, SupabaseStorage>(SupabaseStorage.Configurar)
+            .RemoveAllLoggers()
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                UseCookies = false,
+            });
 
         return services;
     }

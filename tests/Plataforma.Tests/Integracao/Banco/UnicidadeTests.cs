@@ -1,4 +1,5 @@
 using Npgsql;
+using Plataforma.Application.Banco;
 using Plataforma.Domain.Equipes;
 using Plataforma.Tests.Apoio;
 
@@ -6,6 +7,8 @@ namespace Plataforma.Tests.Integracao.Banco;
 
 public sealed class UnicidadeTests(BancoDeTeste banco) : IClassFixture<BancoDeTeste>
 {
+    private static CancellationToken Cancelamento => TestContext.Current.CancellationToken;
+
     [Theory]
     [InlineData("ana@exemplo.com", "ANA@Exemplo.com")]
     [InlineData("joão.ícaro@exemplo.com", "JOÃO.ÍCARO@exemplo.com")]
@@ -64,6 +67,51 @@ public sealed class UnicidadeTests(BancoDeTeste banco) : IClassFixture<BancoDeTe
         await ErrosDoBanco.ConferirRecusaAsync(
             () => escopo.Banco.SaveChangesAsync(TestContext.Current.CancellationToken),
             PostgresErrorCodes.UniqueViolation, "PK_MembroEquipe");
+    }
+
+    [Theory]
+    [InlineData("na fila", true)]
+    [InlineData("indexado", true)]
+    [InlineData("revogado", true)]
+    [InlineData("com erro", false)]
+    [InlineData("substituido", false)]
+    public async Task Mesmo_arquivo_so_volta_a_equipe_se_o_anterior_falhou_ou_foi_substituido(
+        string situacao, bool recusa)
+    {
+        var empresa = Exemplos.Empresa();
+        var pessoa = Exemplos.Pessoa(empresa);
+        var (equipe, outra) = (Exemplos.Equipe(empresa), Exemplos.Equipe(empresa, "Outra"));
+        var hash = Exemplos.HashNovo();
+        var existente = Exemplos.Documento(equipe, pessoa, hash);
+        await banco.GravarAsync(
+            empresa, pessoa, equipe, outra, existente, Exemplos.Documento(outra, pessoa, hash));
+        await using var escopo = banco.Abrir(empresa.Id);
+        escopo.Banco.Attach(existente);
+        switch (situacao)
+        {
+            case "indexado":
+                existente.ConcluirIndexacao(1, Exemplos.Agora);
+                break;
+            case "revogado":
+                existente.Revogar();
+                break;
+            case "com erro":
+                existente.RecusarIndexacao("Falhou.");
+                break;
+            case "substituido":
+                var sucessor = Exemplos.Documento(equipe, pessoa);
+                sucessor.Substituir(existente);
+                escopo.Banco.Add(sucessor);
+                break;
+        }
+
+        await escopo.Banco.SaveChangesAsync(Cancelamento);
+
+        Assert.Equal(recusa, await escopo.Banco.ArquivoEmUsoAsync(equipe.Id, hash, Cancelamento));
+        escopo.Banco.Add(Exemplos.Documento(equipe, pessoa, hash));
+        Assert.Equal(
+            recusa ? Repeticoes.Arquivo : null,
+            await escopo.Banco.SalvarOuRecusarAsync(Cancelamento));
     }
 
     private Task RecusarRepetidoAsync(string indice, object entidade) =>

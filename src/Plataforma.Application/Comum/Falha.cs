@@ -7,6 +7,8 @@ public enum TipoFalha
     SemPermissao,
     NaoEncontrado,
     Conflito,
+    ArmazenamentoIndisponivel,
+    TempoEsgotado,
 }
 
 /// <summary>Recusa prevista pela regra de negócio, com a mensagem que a pessoa vai ler.</summary>

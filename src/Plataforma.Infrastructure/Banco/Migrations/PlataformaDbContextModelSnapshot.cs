@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
+using Pgvector;
 using Plataforma.Infrastructure.Banco;
 
 #nullable disable
@@ -21,6 +22,7 @@ namespace Plataforma.Infrastructure.Banco.Migrations
                 .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "extensions", "vector");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("Plataforma.Domain.Auditoria.LogAuditoria", b =>
@@ -64,6 +66,230 @@ namespace Plataforma.Infrastructure.Banco.Migrations
                     b.ToTable("LogAuditoria", "gestia", t =>
                         {
                             t.HasCheckConstraint("CK_LogAuditoria_Acao", "\"Acao\" IN ('Criou', 'Alterou')");
+                        });
+                });
+
+            modelBuilder.Entity("Plataforma.Domain.Documentos.BlocoBusca", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Conteudo")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DocumentoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Vector>("Embedding")
+                        .IsRequired()
+                        .HasColumnType("extensions.vector(768)");
+
+                    b.Property<Guid>("EquipeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("OrdemFinal")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("OrdemInicial")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Tokens")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EquipeId");
+
+                    b.HasIndex("DocumentoId", "OrdemInicial")
+                        .IsUnique();
+
+                    b.ToTable("BlocoBusca", "gestia", t =>
+                        {
+                            t.HasCheckConstraint("CK_BlocoBusca_OrdemFinal", "\"OrdemFinal\" >= \"OrdemInicial\"");
+                        });
+                });
+
+            modelBuilder.Entity("Plataforma.Domain.Documentos.Documento", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CaminhoStorage")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EnviadoPorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EquipeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ErroIndexacao")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("HashSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset?>("IndexadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("IndexarAPartirDe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("MimeType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("NomeArquivo")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("Status")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("StatusIndexacao")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("SubstituiDocumentoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("TamanhoBytes")
+                        .HasColumnType("integer");
+
+                    b.Property<short>("TentativasIndexacao")
+                        .HasColumnType("smallint");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int?>("TotalPaginas")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IndexarAPartirDe")
+                        .HasFilter("\"StatusIndexacao\" IN ('Pendente', 'Processando')");
+
+                    b.HasIndex("SubstituiDocumentoId")
+                        .IsUnique();
+
+                    b.HasIndex("EquipeId", "CriadoEm")
+                        .IsDescending(false, true);
+
+                    b.HasIndex("EquipeId", "HashSha256")
+                        .IsUnique()
+                        .HasFilter("\"Status\" <> 'Substituido' AND \"StatusIndexacao\" <> 'Erro'");
+
+                    b.ToTable("Documento", "gestia", t =>
+                        {
+                            t.HasCheckConstraint("CK_Documento_ErroIndexacao", "(\"StatusIndexacao\" = 'Erro') = (\"ErroIndexacao\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Documento_IndexadoEm", "(\"StatusIndexacao\" = 'Indexado') = (\"IndexadoEm\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Documento_IndexarAPartirDe", "(\"StatusIndexacao\" IN ('Pendente', 'Processando')) = (\"IndexarAPartirDe\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Documento_Status", "\"Status\" IN ('Vigente', 'Substituido', 'Revogado')");
+
+                            t.HasCheckConstraint("CK_Documento_StatusIndexacao", "\"StatusIndexacao\" IN ('Pendente', 'Processando', 'Indexado', 'Erro')");
+
+                            t.HasCheckConstraint("CK_Documento_TamanhoBytes", "\"TamanhoBytes\" BETWEEN 1 AND 20971520");
+
+                            t.HasCheckConstraint("CK_Documento_Tipo", "\"Tipo\" IN ('Norma', 'Procedimento', 'Manual', 'Ata', 'Planilha', 'Outro')");
+
+                            t.HasCheckConstraint("CK_Documento_TotalPaginas", "\"StatusIndexacao\" <> 'Indexado' OR (\"TotalPaginas\" IS NOT NULL AND \"TotalPaginas\" >= 1)");
+                        });
+                });
+
+            modelBuilder.Entity("Plataforma.Domain.Documentos.PerguntaSugerida", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DocumentoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EquipeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Pergunta")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EquipeId");
+
+                    b.ToTable("PerguntaSugerida", "gestia");
+                });
+
+            modelBuilder.Entity("Plataforma.Domain.Documentos.TrechoDocumento", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Conteudo")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DocumentoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("EhTitulo")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("EquipeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Pagina")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Secao")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentoId", "Ordem")
+                        .IsUnique();
+
+                    b.ToTable("TrechoDocumento", "gestia", t =>
+                        {
+                            t.HasCheckConstraint("CK_TrechoDocumento_Pagina", "\"Pagina\" >= 1");
                         });
                 });
 
@@ -314,6 +540,67 @@ namespace Plataforma.Infrastructure.Banco.Migrations
                         .WithMany()
                         .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Plataforma.Domain.Documentos.BlocoBusca", b =>
+                {
+                    b.HasOne("Plataforma.Domain.Documentos.Documento", "Documento")
+                        .WithMany()
+                        .HasForeignKey("DocumentoId", "EquipeId")
+                        .HasPrincipalKey("Id", "EquipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Documento");
+                });
+
+            modelBuilder.Entity("Plataforma.Domain.Documentos.Documento", b =>
+                {
+                    b.HasOne("Plataforma.Domain.Usuarios.Usuario", "EnviadoPor")
+                        .WithMany()
+                        .HasForeignKey("EnviadoPorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Plataforma.Domain.Equipes.Equipe", "Equipe")
+                        .WithMany()
+                        .HasForeignKey("EquipeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Plataforma.Domain.Documentos.Documento", null)
+                        .WithOne()
+                        .HasForeignKey("Plataforma.Domain.Documentos.Documento", "SubstituiDocumentoId", "EquipeId")
+                        .HasPrincipalKey("Plataforma.Domain.Documentos.Documento", "Id", "EquipeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("EnviadoPor");
+
+                    b.Navigation("Equipe");
+                });
+
+            modelBuilder.Entity("Plataforma.Domain.Documentos.PerguntaSugerida", b =>
+                {
+                    b.HasOne("Plataforma.Domain.Documentos.Documento", "Documento")
+                        .WithMany()
+                        .HasForeignKey("DocumentoId", "EquipeId")
+                        .HasPrincipalKey("Id", "EquipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Documento");
+                });
+
+            modelBuilder.Entity("Plataforma.Domain.Documentos.TrechoDocumento", b =>
+                {
+                    b.HasOne("Plataforma.Domain.Documentos.Documento", "Documento")
+                        .WithMany()
+                        .HasForeignKey("DocumentoId", "EquipeId")
+                        .HasPrincipalKey("Id", "EquipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Documento");
                 });
 
             modelBuilder.Entity("Plataforma.Domain.Equipes.Equipe", b =>

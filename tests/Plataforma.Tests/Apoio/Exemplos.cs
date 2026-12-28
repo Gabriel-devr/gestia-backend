@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Organizacoes;
 using Plataforma.Domain.Usuarios;
@@ -31,6 +32,22 @@ public static class Exemplos
 
     public static Equipe Equipe(Organizacao empresa, string nome = "Equipe") =>
         new(empresa.Id, nome, null, Agora);
+
+    /// <summary>Vigente e na fila de indexação.</summary>
+    public static Documento Documento(Equipe equipe, Usuario autor, string? hash = null) =>
+        new(equipe, "Documento", TipoDocumento.Norma,
+            new("documento.pdf", FormatoDeArquivo.Pdf, 1_000, hash ?? HashNovo()), autor.Id, Agora);
+
+    public static BlocoBusca Bloco(Documento documento) =>
+        new(documento, 1, 1, "Texto", Vetor(0), 10, Agora);
+
+    /// <summary>Aponta para um eixo só. Dois eixos diferentes ficam à distância 1.</summary>
+    public static float[] Vetor(int eixo)
+    {
+        var vetor = new float[BlocoBusca.Dimensoes];
+        vetor[eixo] = 1;
+        return vetor;
+    }
 
     public static string HashNovo() => RandomNumberGenerator.GetHexString(64, lowercase: true);
 

@@ -17,12 +17,15 @@ public sealed class RotasTests
     private static readonly string[] Esperadas =
     [
         $"DELETE /api/equipes/{{equipeId:guid}}/membros/{{usuarioId:guid}}: GestaoDaEquipe",
+        $"GET /api/equipes/{{equipeId:guid}}/documentos/{{id:guid}}/arquivo: LeituraDaEquipe",
+        $"GET /api/equipes/{{equipeId:guid}}/documentos: LeituraDaEquipe",
         $"GET /api/equipes/{{equipeId:guid}}/membros: GestaoDaEquipe",
         $"GET /api/equipes/{{equipeId:guid}}: GestaoDaEquipe",
         $"GET /api/equipes: DirecaoOuAdmin",
         $"GET /api/me: Logado",
         $"GET /api/usuarios/opcoes: DirecaoOuAdmin",
         $"GET /api/usuarios: AdminDaEmpresa",
+        $"PATCH /api/equipes/{{equipeId:guid}}/documentos/{{id:guid}}/status: GestaoDaEquipe",
         $"PATCH /api/usuarios/{{id:guid}}/senha: DaEmpresa",
         $"PATCH /api/usuarios/{{id:guid}}/status: AdminDaEmpresa",
         $"POST /api/auth/esqueci-senha: {Publica}",
@@ -31,6 +34,8 @@ public sealed class RotasTests
         $"POST /api/auth/renovar: {Publica}",
         $"POST /api/auth/sair: {Publica}",
         $"POST /api/empresas/cadastro: {Publica}",
+        $"POST /api/equipes/{{equipeId:guid}}/documentos/{{id:guid}}/substituir: GestaoDaEquipe",
+        $"POST /api/equipes/{{equipeId:guid}}/documentos: GestaoDaEquipe",
         $"POST /api/equipes/{{equipeId:guid}}/membros: GestaoDaEquipe",
         $"POST /api/equipes: DirecaoOuAdmin",
         $"POST /api/usuarios: DirecaoOuAdmin",
@@ -75,10 +80,13 @@ public sealed class RotasTests
                 "delete /api/equipes/{equipeId}/membros/{usuarioId} 204,401,403,404,409 com token",
                 "get /api/equipes 200,401,403 com token",
                 "get /api/equipes/{equipeId} 200,401,403,404 com token",
+                "get /api/equipes/{equipeId}/documentos 200,401,403,404 com token",
+                "get /api/equipes/{equipeId}/documentos/{id}/arquivo 200,401,403,404,503,504 com token",
                 "get /api/equipes/{equipeId}/membros 200,401,403,404 com token",
                 "get /api/me 200,401 com token",
                 "get /api/usuarios 200,401,403 com token",
                 "get /api/usuarios/opcoes 200,401,403 com token",
+                "patch /api/equipes/{equipeId}/documentos/{id}/status 200,400,401,403,404,409 com token",
                 "patch /api/usuarios/{id}/senha 204,400,401,403,404,409 com token",
                 "patch /api/usuarios/{id}/status 200,400,401,403,404,409 com token",
                 "post /api/auth/esqueci-senha 204,400,429",
@@ -88,6 +96,9 @@ public sealed class RotasTests
                 "post /api/auth/sair 204",
                 "post /api/empresas/cadastro 201,400,409,429",
                 "post /api/equipes 201,400,401,403,409 com token",
+                "post /api/equipes/{equipeId}/documentos 202,400,401,403,404,409,503,504 com token",
+                "post /api/equipes/{equipeId}/documentos/{id}/substituir "
+                    + "202,400,401,403,404,409,503,504 com token",
                 "post /api/equipes/{equipeId}/membros 201,400,401,403,404,409 com token",
                 "post /api/usuarios 201,400,401,403,404,409 com token",
                 "put /api/equipes/{equipeId} 200,400,401,403,404,409 com token",
@@ -137,6 +148,20 @@ public sealed class RotasTests
             Campos("MembroEquipe"));
         Assert.Equal(["descricao:string", "membros:array", "nome:string"], Campos("CriarEquipe"));
         Assert.Equal(["ativo:boolean"], Campos("MudarSituacao"));
+        Assert.Equal(
+            [
+                "criadoEm:string", "enviadoPor:Pessoa", "equipeId:string", "equipeNome:string",
+                "erroIndexacao:null|string", "id:string", "mimeType:string", "nomeArquivo:string",
+                "status:StatusDocumento", "statusIndexacao:StatusIndexacao",
+                "substituiDocumentoId:null|string", "tamanhoBytes:integer", "tipo:TipoDocumento",
+                "titulo:string",
+            ],
+            Campos("Documento"));
+        Assert.Equal(["url:string"], Campos("ArquivoDocumento"));
+        Assert.Equal(
+            ["Vigente", "Revogado"],
+            Valores(esquemas.GetProperty("MudarStatusDoDocumento").GetProperty("properties")
+                .GetProperty("status")));
         Assert.Equal(["Admin", "Usuario"], Valores(esquemas.GetProperty("PapelNaEmpresa")));
         Assert.Equal(
             ["Diretor", "Colaborador"],
@@ -156,6 +181,47 @@ public sealed class RotasTests
 
         IEnumerable<string?> Obrigatorios(string nome) => esquemas.GetProperty(nome)
             .GetProperty("required").EnumerateArray().Select(r => r.GetString()).Order();
+    }
+
+    [Theory]
+    [InlineData("/api/equipes/{equipeId}/documentos")]
+    [InlineData("/api/equipes/{equipeId}/documentos/{id}/substituir")]
+    public async Task Documento_descreve_o_formulario_do_arquivo(string rota)
+    {
+        var documento = await LerDocumentoAsync();
+
+        var corpo = documento.GetProperty("paths").GetProperty(rota).GetProperty("post")
+            .GetProperty("requestBody");
+
+        Assert.True(JsonElement.DeepEquals(
+            JsonDocument.Parse("""
+                {
+                  "content": {
+                    "multipart/form-data": {
+                      "schema": {
+                        "required": ["arquivo", "titulo", "tipo"],
+                        "type": "object",
+                        "properties": {
+                          "arquivo": {
+                            "type": "string",
+                            "description": "PDF ou DOCX, de até 20 MB",
+                            "contentMediaType": "application/octet-stream"
+                          },
+                          "titulo": { "maxLength": 200, "type": "string" },
+                          "tipo": { "$ref": "#/components/schemas/TipoDocumento" }
+                        }
+                      },
+                      "encoding": {
+                        "arquivo": {
+                          "contentType": "application/pdf, application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                        }
+                      }
+                    }
+                  },
+                  "required": true
+                }
+                """).RootElement,
+            corpo), corpo.ToString());
     }
 
     private static string Tipo(JsonElement campo)

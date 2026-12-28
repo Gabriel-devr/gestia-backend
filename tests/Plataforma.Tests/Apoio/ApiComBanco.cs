@@ -120,17 +120,19 @@ public sealed class ApiComBanco(ServidorDeTeste servidor) : IAsyncLifetime
     public void Esquecer(params Guid[] ids) =>
         Api.Services.GetRequiredService<CacheDeSessoes>().Esquecer(ids);
 
+    /// <param name="corpo">Vai como JSON, a não ser que já seja um conteúdo HTTP.</param>
     public async Task<HttpResponseMessage> EnviarAsync(
         HttpMethod metodo,
         string endereco,
         object? corpo = null,
         string? cookie = null,
-        string? token = null)
+        string? token = null,
+        CancellationToken? cancelamento = null)
     {
         using var pedido = new HttpRequestMessage(metodo, endereco);
         if (corpo is not null)
         {
-            pedido.Content = JsonContent.Create(corpo);
+            pedido.Content = corpo as HttpContent ?? JsonContent.Create(corpo);
         }
 
         if (cookie is not null)
@@ -143,6 +145,6 @@ public sealed class ApiComBanco(ServidorDeTeste servidor) : IAsyncLifetime
             pedido.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
 
-        return await _cliente!.SendAsync(pedido, Cancelamento);
+        return await _cliente!.SendAsync(pedido, cancelamento ?? Cancelamento);
     }
 }

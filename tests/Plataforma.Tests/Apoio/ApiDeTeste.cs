@@ -9,13 +9,15 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using Plataforma.Application.Documentos;
+using Plataforma.Infrastructure.Banco;
 
 namespace Plataforma.Tests.Apoio;
 
 /// <summary>A API de verdade, com as rotas de <see cref="RotasDeTeste"/> e configuração falsa.</summary>
 /// <remarks>
-/// Sem banco, a autenticação também é falsa. Com ele, nada é trocado além do relógio e do custo do hash
-/// de senha.
+/// Sem banco, a autenticação também é falsa. Com ele, só são trocados o relógio, o custo do hash de
+/// senha e o serviço de arquivos.
 /// </remarks>
 public sealed class ApiDeTeste : WebApplicationFactory<Program>
 {
@@ -33,6 +35,10 @@ public sealed class ApiDeTeste : WebApplicationFactory<Program>
             ["ConnectionStrings:Default"] = ConexaoFalsa,
             ["Jwt:Chave"] = ChaveDoJwt,
             ["Front:Url"] = EnderecoDoSite,
+            // Porta sem ninguém: nenhum teste alcança um serviço de verdade.
+            ["Supabase:Url"] = "http://127.0.0.1:1",
+            ["Supabase:ServiceKey"] = "chave-falsa",
+            ["Supabase:Bucket"] = "documentos",
         };
 
     // Os pedidos dos testes não têm IP e cairiam todos no mesmo limite.
@@ -72,6 +78,10 @@ public sealed class ApiDeTeste : WebApplicationFactory<Program>
 
     public RelogioDeTeste Relogio { get; } = new();
 
+    public ArmazenamentoEmMemoria Armazenamento { get; } = new();
+
+    public FalhaNoCommit Commit { get; } = new();
+
     /// <summary>
     /// A API lê o <c>.env</c> se a variável do processo indicar desenvolvimento. Os testes nunca
     /// podem alcançar a configuração real de quem os roda.
@@ -98,6 +108,8 @@ public sealed class ApiDeTeste : WebApplicationFactory<Program>
             services.AddSingleton<ILoggerProvider>(Log);
             services.AddTransient<IStartupFilter, RotasDeTeste>();
             services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Relogio));
+            services.Replace(ServiceDescriptor.Singleton<IArmazenamento>(Armazenamento));
+            services.ConfigureDbContext<PlataformaDbContext>(o => o.AddInterceptors(Commit));
             services.Configure<PasswordHasherOptions>(o => o.IterationCount = 1);
             if (!_comBanco)
             {

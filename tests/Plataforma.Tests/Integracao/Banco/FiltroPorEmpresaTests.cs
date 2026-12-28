@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Plataforma.Application.Banco;
+using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Organizacoes;
 using Plataforma.Domain.Usuarios;
@@ -56,6 +57,21 @@ public sealed class FiltroPorEmpresaTests(BancoDeTeste banco)
             _uma.Id,
             await lido.TokensRedefinicaoSenha
                 .Select(t => t.Usuario.OrganizacaoId).SingleAsync(Cancelamento));
+        Assert.Equal(
+            _uma.Id,
+            await lido.Documentos.Select(d => d.Equipe.OrganizacaoId).SingleAsync(Cancelamento));
+        Assert.Equal(
+            _uma.Id,
+            await lido.TrechosDocumento
+                .Select(t => t.Documento.Equipe.OrganizacaoId).SingleAsync(Cancelamento));
+        Assert.Equal(
+            _uma.Id,
+            await lido.BlocosBusca
+                .Select(b => b.Documento.Equipe.OrganizacaoId).SingleAsync(Cancelamento));
+        Assert.Equal(
+            _uma.Id,
+            await lido.PerguntasSugeridas
+                .Select(p => p.Documento.Equipe.OrganizacaoId).SingleAsync(Cancelamento));
         Assert.All(
             await lido.LogsAuditoria.ToListAsync(Cancelamento),
             l => Assert.Equal(_uma.Id, l.OrganizacaoId));
@@ -76,11 +92,16 @@ public sealed class FiltroPorEmpresaTests(BancoDeTeste banco)
     private static object[] DaEmpresa(Organizacao empresa)
     {
         var (equipe, pessoa) = (Exemplos.Equipe(empresa), Exemplos.Pessoa(empresa));
+        var documento = Exemplos.Documento(equipe, pessoa);
         return
         [
             empresa, equipe, pessoa,
             new MembroEquipe(equipe.Id, pessoa.Id, PapelEquipe.Diretor, Exemplos.Agora),
             .. TokensDe(pessoa),
+            documento,
+            new TrechoDocumento(documento, 1, 1, null, "Texto", false, Exemplos.Agora),
+            Exemplos.Bloco(documento),
+            new PerguntaSugerida(documento, "Pergunta?", Exemplos.Agora),
         ];
     }
 
@@ -103,6 +124,10 @@ public sealed class FiltroPorEmpresaTests(BancoDeTeste banco)
             await Contar(banco.RefreshTokens),
             await Contar(banco.Equipes),
             await Contar(banco.MembrosEquipe),
+            await Contar(banco.Documentos),
+            await Contar(banco.TrechosDocumento),
+            await Contar(banco.BlocosBusca),
+            await Contar(banco.PerguntasSugeridas),
             await Contar(banco.LogsAuditoria),
         ];
 

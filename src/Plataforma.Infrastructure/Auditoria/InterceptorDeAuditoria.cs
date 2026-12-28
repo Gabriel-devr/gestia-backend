@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Plataforma.Application.Comum;
 using Plataforma.Domain.Auditoria;
+using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Organizacoes;
 using Plataforma.Domain.Usuarios;
@@ -54,10 +55,17 @@ internal sealed class InterceptorDeAuditoria(
         var registros = banco.ChangeTracker.Entries()
             .Where(e => e.State is EntityState.Added or EntityState.Modified)
             .Where(e => CamposAuditados.PorEntidade.ContainsKey(e.Metadata.ClrType))
+            .Where(e => !SoIndexacao(e))
             .Select(e => CriarRegistro(banco, e, agora))
             .ToList();
         banco.AddRange(registros);
     }
+
+    /// <summary>Os passos da indexação são do sistema, e não uma decisão de alguém.</summary>
+    private static bool SoIndexacao(EntityEntry entrada) =>
+        entrada is { State: EntityState.Modified, Entity: Documento }
+        && !CamposAuditados.PorEntidade[typeof(Documento)].ComValor
+            .Any(c => entrada.Property(c).IsModified);
 
     private LogAuditoria CriarRegistro(DbContext banco, EntityEntry entrada, DateTimeOffset agora)
     {
@@ -68,6 +76,7 @@ internal sealed class InterceptorDeAuditoria(
             Usuario u => (u.OrganizacaoId, u.Id),
             Equipe e => (e.OrganizacaoId, e.Id),
             MembroEquipe m => ((Guid?)EmpresaDaEquipe(banco, m.EquipeId), m.EquipeId),
+            Documento d => ((Guid?)EmpresaDaEquipe(banco, d.EquipeId), d.Id),
             _ => throw new InvalidOperationException(
                 $"A auditoria não sabe de que empresa é {entrada.Metadata.ClrType.Name}."),
         };
@@ -87,7 +96,7 @@ internal sealed class InterceptorDeAuditoria(
             .FirstOrDefault(e => e.Entity.Id == equipeId)?.Entity.OrganizacaoId
         ?? contexto.OrganizacaoId
         ?? throw new InvalidOperationException(
-            "Defina a empresa do escopo antes de mudar um vínculo.");
+            "Defina a empresa do escopo antes de mudar o que é de uma equipe.");
 
     private static JsonObject Dados(EntityEntry entrada, bool criou)
     {

@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Usuarios;
 
@@ -29,5 +31,24 @@ public sealed class EmpresaDeTeste(ApiComBanco api, Usuario admin)
                 m => new MembroEquipe(equipe.Id, m.Pessoa.Id, m.Papel, Exemplos.Agora)),
         ]);
         return equipe.Id;
+    }
+
+    /// <summary>Documento vigente, com o arquivo guardado.</summary>
+    public async Task<Documento> DocumentoAsync(
+        Guid equipeId, Usuario autor, string titulo = "Norma", DateTimeOffset? em = null)
+    {
+        Documento? documento = null;
+        await api.MudarComoAsync(Id, async banco =>
+        {
+            var equipe = await banco.Equipes.SingleAsync(
+                e => e.Id == equipeId, TestContext.Current.CancellationToken);
+            documento = new Documento(
+                equipe, titulo, TipoDocumento.Norma,
+                new("norma.pdf", FormatoDeArquivo.Pdf, 1_000, Exemplos.HashNovo()),
+                autor.Id, em ?? Exemplos.Agora);
+            banco.Documentos.Add(documento);
+        });
+        api.Api.Armazenamento.Arquivos[documento!.CaminhoStorage] = (documento.MimeType, []);
+        return documento;
     }
 }

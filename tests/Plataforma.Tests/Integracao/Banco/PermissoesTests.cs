@@ -1,4 +1,8 @@
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Pgvector;
+using Pgvector.EntityFrameworkCore;
+using Plataforma.Domain.Documentos;
 using Plataforma.Tests.Apoio;
 
 namespace Plataforma.Tests.Integracao.Banco;
@@ -52,6 +56,29 @@ public sealed class PermissoesTests(BancoDeTeste banco) : IClassFixture<BancoDeT
             """);
 
         Assert.Equal("", semAcesso);
+    }
+
+    [Fact]
+    public async Task Papel_da_API_busca_pelo_vetor_mais_proximo()
+    {
+        var empresa = Exemplos.Empresa();
+        var (equipe, pessoa) = (Exemplos.Equipe(empresa), Exemplos.Pessoa(empresa));
+        var documento = Exemplos.Documento(equipe, pessoa);
+        var (perto, longe) = (Exemplos.Vetor(1), Exemplos.Vetor(2));
+        await banco.GravarAsync(
+            empresa, equipe, pessoa, documento,
+            new BlocoBusca(documento, 1, 1, "longe", longe, 1, Exemplos.Agora),
+            new BlocoBusca(documento, 2, 2, "perto", perto, 1, Exemplos.Agora));
+        await using var escopo = banco.Abrir(empresa.Id);
+
+        // A coluna é float[] no domínio, e o operador de distância é do tipo do banco.
+        var achados = await escopo.Banco.BlocosBusca
+            .OrderBy(b => ((Vector)(object)b.Embedding).CosineDistance(new Vector(perto)))
+            .Select(b => new { b.Conteudo, b.Embedding })
+            .ToListAsync(Cancelamento);
+
+        Assert.Equal(["perto", "longe"], achados.Select(a => a.Conteudo));
+        Assert.Equal(perto, achados[0].Embedding);
     }
 
     [Fact]

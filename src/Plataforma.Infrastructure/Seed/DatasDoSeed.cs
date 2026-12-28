@@ -12,12 +12,12 @@ internal sealed class DatasDoSeed(IRelogio relogio)
     private static readonly DateOnly HojeNosExemplos = new(2026, 12, 22);
 
     /// <summary>Instante no fuso configurado. Nunca passa de agora.</summary>
-    public DateTimeOffset Instante(string dia, int hora = 9)
+    public DateTimeOffset Instante(string dia, int hora = 9, int minuto = 0)
     {
         var distancia = DateOnly.ParseExact(dia, "yyyy-MM-dd", CultureInfo.InvariantCulture).DayNumber
             - HojeNosExemplos.DayNumber;
         var trazido = relogio.Hoje.AddDays(distancia);
-        var instante = relogio.Periodo(trazido, trazido).Inicio.AddHours(hora);
+        var instante = relogio.Periodo(trazido, trazido).Inicio.AddHours(hora).AddMinutes(minuto);
         return instante < relogio.Agora ? instante : relogio.Agora;
     }
 }

@@ -40,6 +40,7 @@ var api = app.MapGroup("/api");
 api.MapAcesso();
 api.MapUsuarios();
 api.MapEquipes();
+api.MapDocumentos();
 
 if (app.Environment.IsDevelopment())
 {

@@ -10,6 +10,7 @@ public static class BancoExtensions
     /// </summary>
     public static DbContextOptionsBuilder UsarPostgres(
         this DbContextOptionsBuilder opcoes, string conexao) =>
-        opcoes.UseNpgsql(conexao, n => n.MigrationsHistoryTable(
-            "__EFMigrationsHistory", PlataformaDbContext.Esquema));
+        opcoes.UseNpgsql(conexao, n => n
+            .MigrationsHistoryTable("__EFMigrationsHistory", PlataformaDbContext.Esquema)
+            .UseVector());
 }

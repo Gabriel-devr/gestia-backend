@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Organizacoes;
 using Plataforma.Domain.Usuarios;
@@ -21,6 +22,14 @@ public interface IBanco
     DbSet<Equipe> Equipes { get; }
 
     DbSet<MembroEquipe> MembrosEquipe { get; }
+
+    DbSet<Documento> Documentos { get; }
+
+    DbSet<TrechoDocumento> TrechosDocumento { get; }
+
+    DbSet<BlocoBusca> BlocosBusca { get; }
+
+    DbSet<PerguntaSugerida> PerguntasSugeridas { get; }
 
     /// <summary>Para abrir transações.</summary>
     DatabaseFacade Database { get; }

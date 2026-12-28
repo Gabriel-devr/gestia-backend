@@ -1,4 +1,5 @@
 using Plataforma.Application.Comum;
+using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Usuarios;
 using Plataforma.Tests.Apoio;
@@ -29,6 +30,48 @@ public sealed class DominioTests
             () => vinculo.Reabrir(PapelEquipe.Diretor, Exemplos.Agora));
         vinculo.Encerrar(Exemplos.Agora);
         Assert.Throws<InvalidOperationException>(() => vinculo.Encerrar(Exemplos.Agora));
+    }
+
+    [Fact]
+    public void So_documento_vigente_da_mesma_equipe_e_substituido()
+    {
+        var empresa = Exemplos.Empresa();
+        var pessoa = Exemplos.Pessoa(empresa);
+        var (equipe, outra) = (Exemplos.Equipe(empresa), Exemplos.Equipe(empresa));
+        var (anterior, novo) =
+            (Exemplos.Documento(equipe, pessoa), Exemplos.Documento(equipe, pessoa));
+
+        Assert.Throws<InvalidOperationException>(
+            () => Exemplos.Documento(outra, pessoa).Substituir(anterior));
+        novo.Substituir(anterior);
+
+        Assert.Equal(anterior.Id, novo.SubstituiDocumentoId);
+        Assert.Equal(StatusDocumento.Substituido, anterior.Status);
+        Assert.Throws<InvalidOperationException>(
+            () => Exemplos.Documento(equipe, pessoa).Substituir(anterior));
+        Assert.Throws<InvalidOperationException>(anterior.Revogar);
+        Assert.Throws<InvalidOperationException>(() => anterior.Reativar(Exemplos.Agora));
+    }
+
+    [Fact]
+    public void Reativar_conta_como_indexado_de_novo_so_se_estava_revogado_e_indexado()
+    {
+        var empresa = Exemplos.Empresa();
+        var (equipe, pessoa) = (Exemplos.Equipe(empresa), Exemplos.Pessoa(empresa));
+        var (indexado, naFila) =
+            (Exemplos.Documento(equipe, pessoa), Exemplos.Documento(equipe, pessoa));
+        var depois = Exemplos.Agora.AddDays(1);
+        indexado.ConcluirIndexacao(1, Exemplos.Agora);
+
+        indexado.Reativar(depois);
+        Assert.Equal(Exemplos.Agora, indexado.IndexadoEm);
+        indexado.Revogar();
+        indexado.Reativar(depois);
+        naFila.Revogar();
+        naFila.Reativar(depois);
+
+        Assert.Equal((StatusDocumento.Vigente, depois), (indexado.Status, indexado.IndexadoEm));
+        Assert.Equal((StatusDocumento.Vigente, null), (naFila.Status, naFila.IndexadoEm));
     }
 
     [Fact]

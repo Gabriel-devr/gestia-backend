@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Hosting.Internal;
+using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Organizacoes;
 using Plataforma.Domain.Usuarios;
 using Plataforma.Infrastructure.Seed;
@@ -53,6 +54,42 @@ public sealed class SeedTests(ServidorDeTeste servidor, BancoDeTeste comum)
         Assert.Equal(
             PasswordVerificationResult.Success,
             new PasswordHasher<Usuario>().VerifyHashedPassword(marina, marina.SenhaHash, Senha));
+    }
+
+    [Fact]
+    public async Task Acervo_entra_em_banco_que_ja_tinha_empresas_e_pessoas()
+    {
+        await using var banco = await BancoDeTeste.CriarExclusivoAsync(servidor);
+        var (codigo, saida) = await SemearAsync(banco);
+        Assert.True(codigo == 0, saida);
+        await using var escopo = banco.Abrir(Ids.Empresa.Aurora);
+        var documentos = escopo.Banco.Documentos.IgnoreQueryFilters();
+        await documentos.ExecuteDeleteAsync(Cancelamento);
+
+        (codigo, saida) = await SemearAsync(banco);
+
+        Assert.True(codigo == 0, saida);
+        Assert.Contains("Linhas gravadas: 61", saida);
+        // Só os da empresa: o do outro cliente fica de fora.
+        var lidos = await escopo.Banco.Documentos.AsNoTracking()
+            .Include(d => d.EnviadoPor).ToListAsync(Cancelamento);
+        Assert.Equal(60, lidos.Count);
+        Assert.Equal(3, lidos.Count(d => d.StatusIndexacao == StatusIndexacao.Erro));
+        Assert.Equal(
+            "Manual de Assinatura Digital",
+            Assert.Single(lidos, d => d.StatusIndexacao == StatusIndexacao.Pendente).Titulo);
+        Assert.Equal(
+            [(Ids.Equipe.Juridico, 19), (Ids.Equipe.Compras, 12), (Ids.Equipe.Projetos, 29)],
+            new[] { Ids.Equipe.Juridico, Ids.Equipe.Compras, Ids.Equipe.Projetos }
+                .Select(e => (e, lidos.Count(d => d.EquipeId == e))));
+
+        var politica = lidos.Single(d => d.Id == Ids.De(311));
+        Assert.Equal(
+            ("Política de Compras 2026", "politica-de-compras-2026.pdf", 1_276_000, "Beatriz Lemos"),
+            (politica.Titulo, politica.NomeArquivo, politica.TamanhoBytes, politica.EnviadoPor.Nome));
+        Assert.Equal(
+            StatusDocumento.Substituido,
+            lidos.Single(d => d.Id == politica.SubstituiDocumentoId).Status);
     }
 
     /// <summary>O que as telas de equipes e de pessoas mostram na demonstração.</summary>

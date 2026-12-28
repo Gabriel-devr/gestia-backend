@@ -1,4 +1,5 @@
 using Plataforma.Application.Comum;
+using Plataforma.Application.Documentos;
 
 namespace Plataforma.Api.Erros;
 
@@ -15,6 +16,8 @@ public static class Problemas
             TipoFalha.SemPermissao => StatusCodes.Status403Forbidden,
             TipoFalha.NaoEncontrado => StatusCodes.Status404NotFound,
             TipoFalha.Conflito => StatusCodes.Status409Conflict,
+            TipoFalha.ArmazenamentoIndisponivel => StatusCodes.Status503ServiceUnavailable,
+            TipoFalha.TempoEsgotado => StatusCodes.Status504GatewayTimeout,
             _ => throw new ArgumentOutOfRangeException(nameof(falha), falha.Tipo, null),
         },
         falha.Detalhe) with
@@ -28,7 +31,7 @@ public static class Problemas
     {
         // A tela de envio só trata 400 e 409, por isso o 413 não sai daqui.
         StatusCodes.Status413PayloadTooLarge when pedido.HasFormContentType =>
-            De(Falha.DeCampos(("arquivo", "O arquivo passa do limite de 20 MB."))),
+            De(Falha.DeCampos(("arquivo", FalhasDeDocumento.ArquivoGrande))),
         StatusCodes.Status400BadRequest or StatusCodes.Status413PayloadTooLarge =>
             Criar(StatusCodes.Status400BadRequest, "Dados inválidos."),
         StatusCodes.Status401Unauthorized => Criar(status, "Entre de novo para continuar."),
@@ -64,6 +67,8 @@ public static class Problemas
         415 => "Formato não aceito",
         429 => "Muitas tentativas",
         500 => "Erro interno",
+        503 => "Armazenamento indisponível",
+        504 => "Tempo esgotado",
         _ => "Erro",
     };
 }
