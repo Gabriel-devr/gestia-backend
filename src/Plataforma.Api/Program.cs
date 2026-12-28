@@ -38,6 +38,7 @@ app.UsePipeline();
 app.MapHealthChecks("/health").AllowAnonymous();
 var api = app.MapGroup("/api");
 api.MapAcesso();
+api.MapPlataforma();
 api.MapUsuarios();
 api.MapEquipes();
 api.MapDocumentos();

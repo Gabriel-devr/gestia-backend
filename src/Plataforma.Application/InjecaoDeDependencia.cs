@@ -5,6 +5,7 @@ using Plataforma.Application.Acoes;
 using Plataforma.Application.Assistente;
 using Plataforma.Application.Decisoes;
 using Plataforma.Application.Documentos;
+using Plataforma.Application.Empresas;
 using Plataforma.Application.Equipes;
 using Plataforma.Application.Fontes;
 using Plataforma.Application.Indexacao;
@@ -33,6 +34,7 @@ public static class InjecaoDeDependencia
         services.AddSingleton<IValidator<AprovarDecisao>, ValidadorDeAprovacao>();
         services.AddSingleton<IValidator<RejeitarDecisao>, ValidadorDeRejeicao>();
         services.AddSingleton<IValidator<MudarStatusDaAcao>, ValidadorDeStatusDaAcao>();
+        services.AddSingleton<IValidator<MudarStatusDaEmpresa>, ValidadorDeStatusDaEmpresa>();
 
         services.AddSingleton<CacheDeSessoes>();
         services.AddSingleton<PedidosDeNovaSenha>();
@@ -88,6 +90,9 @@ public static class InjecaoDeDependencia
         services.AddScoped<LerPeriodo>();
         services.AddScoped<RedigirRelatorio>();
         services.AddScoped<MontarRelatorio>();
+
+        services.AddScoped<ConsultarEmpresas>();
+        services.AddScoped<AlterarStatusDaEmpresa>();
         return services;
     }
 }
