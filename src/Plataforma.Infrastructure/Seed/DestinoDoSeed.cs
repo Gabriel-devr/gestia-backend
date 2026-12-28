@@ -19,7 +19,7 @@ public static class DestinoDoSeed
         var dados = new NpgsqlConnectionStringBuilder(conexao);
         var destino = Descrever(dados);
         var liberado = confirmado is null
-            ? HostsLocais.Contains(dados.Host, StringComparer.OrdinalIgnoreCase)
+            ? EhLocal(dados.Host)
             : confirmado == destino;
 
         return liberado
@@ -28,8 +28,19 @@ public static class DestinoDoSeed
                 + $"{Argumento} {destino}";
     }
 
+    /// <summary>
+    /// Um banco desta máquina com o armazenamento de verdade é comum em desenvolvimento, e o seed não pode
+    /// mexer nos arquivos da demonstração por causa disso.
+    /// </summary>
+    public static bool PodeEnviarArquivos(string conexao, string enderecoDoArmazenamento) =>
+        !EhLocal(new NpgsqlConnectionStringBuilder(conexao).Host)
+        || EhLocal(new Uri(enderecoDoArmazenamento).Host.Trim('[', ']'));
+
     public static string Descrever(string conexao) =>
         Descrever(new NpgsqlConnectionStringBuilder(conexao));
+
+    private static bool EhLocal(string? host) =>
+        HostsLocais.Contains(host, StringComparer.OrdinalIgnoreCase);
 
     private static string Descrever(NpgsqlConnectionStringBuilder dados) =>
         $"{dados.Host}/{dados.Database}";

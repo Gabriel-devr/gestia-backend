@@ -67,6 +67,43 @@ internal sealed partial class SupabaseStorage(
         return new Uri(_raiz + link + download);
     }
 
+    public async Task<Download> BaixarAsync(
+        string caminho, Stream destino, long tamanhoMaximo, CancellationToken cancelamento)
+    {
+        using var pedido = new HttpRequestMessage(
+            HttpMethod.Get, $"{_raiz}/object/{_bucket}/{caminho}");
+        return await ComPrazoAsync(opcoes.Value.PrazoDoEnvio, cancelamento, async limite =>
+        {
+            using var resposta = await http.SendAsync(
+                pedido, HttpCompletionOption.ResponseHeadersRead, limite);
+            if (!resposta.IsSuccessStatusCode)
+            {
+                await resposta.Content.LoadIntoBufferAsync(http.MaxResponseContentBufferSize, limite);
+                var recusa = new Resposta(
+                    resposta.StatusCode, await resposta.Content.ReadAsStringAsync(limite));
+                return ArquivoNaoExiste(recusa)
+                    ? Download.NaoExiste
+                    : throw Falhou("download", recusa.Status);
+            }
+
+            await using var conteudo = await resposta.Content.ReadAsStreamAsync(limite);
+            var parte = new byte[64 * 1024];
+            long total = 0;
+            while (await conteudo.ReadAsync(parte, limite) is > 0 and var lidos)
+            {
+                total += lidos;
+                if (total > tamanhoMaximo)
+                {
+                    return Download.GrandeDemais;
+                }
+
+                await destino.WriteAsync(parte.AsMemory(0, lidos), limite);
+            }
+
+            return Download.Completo;
+        });
+    }
+
     public async Task<bool> ApagarAsync(string caminho, CancellationToken cancelamento)
     {
         using var corpo = JsonContent.Create(new { prefixes = new[] { caminho } });
@@ -88,14 +125,23 @@ internal sealed partial class SupabaseStorage(
         TimeSpan prazo,
         CancellationToken cancelamento)
     {
+        using var pedido = new HttpRequestMessage(metodo, _raiz + endereco) { Content = corpo };
+        return await ComPrazoAsync(prazo, cancelamento, async limite =>
+        {
+            using var resposta = await http.SendAsync(pedido, limite);
+            return new Resposta(
+                resposta.StatusCode, await resposta.Content.ReadAsStringAsync(limite));
+        });
+    }
+
+    private async Task<T> ComPrazoAsync<T>(
+        TimeSpan prazo, CancellationToken cancelamento, Func<CancellationToken, Task<T>> pedir)
+    {
         using var limite = CancellationTokenSource.CreateLinkedTokenSource(cancelamento);
         limite.CancelAfter(prazo);
-        using var pedido = new HttpRequestMessage(metodo, _raiz + endereco) { Content = corpo };
         try
         {
-            using var resposta = await http.SendAsync(pedido, limite.Token);
-            return new Resposta(
-                resposta.StatusCode, await resposta.Content.ReadAsStringAsync(limite.Token));
+            return await pedir(limite.Token);
         }
         catch (OperationCanceledException) when (!cancelamento.IsCancellationRequested)
         {

@@ -17,6 +17,9 @@ public sealed class ArmazenamentoEmMemoria : IArmazenamento
     /// <summary>Roda antes de o arquivo chegar.</summary>
     public Func<CancellationToken, Task>? AntesDeChegar { get; set; }
 
+    /// <summary>Roda antes de entregar o arquivo.</summary>
+    public Func<CancellationToken, Task>? NoDownload { get; set; }
+
     /// <summary>Roda antes de apagar.</summary>
     public Action? NaExclusao { get; set; }
 
@@ -38,6 +41,23 @@ public sealed class ArmazenamentoEmMemoria : IArmazenamento
         {
             await acao(cancelamento);
         }
+    }
+
+    public async Task<Download> BaixarAsync(
+        string caminho, Stream destino, long tamanhoMaximo, CancellationToken cancelamento)
+    {
+        if (NoDownload is { } acao)
+        {
+            await acao(cancelamento);
+        }
+
+        if (!Arquivos.TryGetValue(caminho, out var arquivo))
+        {
+            return Download.NaoExiste;
+        }
+
+        await destino.WriteAsync(arquivo.Conteudo, cancelamento);
+        return Download.Completo;
     }
 
     public Task<Uri?> CriarLinkAsync(

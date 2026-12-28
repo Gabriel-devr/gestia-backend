@@ -23,4 +23,12 @@ public sealed class DestinoDoSeedTests
 
         Assert.Equal(grava, recusa is null);
     }
+
+    [Theory]
+    [InlineData("127.0.0.1", "https://projeto.exemplo", false)]
+    [InlineData("127.0.0.1", "http://[::1]:5000", true)]
+    [InlineData("banco.exemplo", "https://projeto.exemplo", true)]
+    public void Banco_desta_maquina_nao_mexe_no_armazenamento_de_verdade(
+        string host, string armazenamento, bool envia) => Assert.Equal(
+            envia, DestinoDoSeed.PodeEnviarArquivos($"Host={host};Database=postgres", armazenamento));
 }

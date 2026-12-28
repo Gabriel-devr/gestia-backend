@@ -13,7 +13,7 @@ using Plataforma.Domain.Usuarios;
 namespace Plataforma.Tests.Apoio;
 
 /// <summary>A API ligada ao banco comum da suíte. Cada teste cria as próprias contas.</summary>
-public sealed class ApiComBanco(ServidorDeTeste servidor) : IAsyncLifetime
+public class ApiComBanco : IAsyncLifetime
 {
     public const string Senha = "segredo123";
 
@@ -23,7 +23,13 @@ public sealed class ApiComBanco(ServidorDeTeste servidor) : IAsyncLifetime
 
     private HttpClient? _cliente;
 
-    public BancoDeTeste Banco { get; } = new(servidor);
+    public ApiComBanco(ServidorDeTeste servidor) : this(new BancoDeTeste(servidor))
+    {
+    }
+
+    protected ApiComBanco(BancoDeTeste banco) => Banco = banco;
+
+    public BancoDeTeste Banco { get; }
 
     public ApiDeTeste Api { get; private set; } = null!;
 
@@ -42,6 +48,7 @@ public sealed class ApiComBanco(ServidorDeTeste servidor) : IAsyncLifetime
     {
         await Api.DisposeAsync();
         await Banco.DisposeAsync();
+        GC.SuppressFinalize(this);
     }
 
     /// <summary>O cookie fica por conta do teste, para ele poder repetir um token antigo.</summary>

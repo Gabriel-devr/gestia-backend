@@ -11,7 +11,9 @@ public sealed class OpcoesSupabase
     /// <summary>Precisa ser privado.</summary>
     public string Bucket { get; set; } = "";
 
-    /// <summary>Um arquivo de 20 MB cabe nele a partir de uns 3 Mbit/s.</summary>
+    /// <summary>
+    /// Dos pedidos que levam ou trazem um arquivo. Um de 20 MB cabe nele a partir de uns 3 Mbit/s.
+    /// </summary>
     public TimeSpan PrazoDoEnvio { get; set; } = TimeSpan.FromSeconds(60);
 
     /// <summary>Dos pedidos sem arquivo.</summary>

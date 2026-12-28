@@ -10,14 +10,17 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Plataforma.Application.Documentos;
+using Plataforma.Application.Indexacao;
 using Plataforma.Infrastructure.Banco;
+using Plataforma.Infrastructure.Ia;
+using Plataforma.Infrastructure.Indexacao;
 
 namespace Plataforma.Tests.Apoio;
 
 /// <summary>A API de verdade, com as rotas de <see cref="RotasDeTeste"/> e configuração falsa.</summary>
 /// <remarks>
 /// Sem banco, a autenticação também é falsa. Com ele, só são trocados o relógio, o custo do hash de
-/// senha e o serviço de arquivos.
+/// senha e os serviços de arquivos e de IA. O worker de indexação não roda.
 /// </remarks>
 public sealed class ApiDeTeste : WebApplicationFactory<Program>
 {
@@ -39,6 +42,10 @@ public sealed class ApiDeTeste : WebApplicationFactory<Program>
             ["Supabase:Url"] = "http://127.0.0.1:1",
             ["Supabase:ServiceKey"] = "chave-falsa",
             ["Supabase:Bucket"] = "documentos",
+            ["Gemini:Url"] = "http://127.0.0.1:1",
+            ["Gemini:ApiKey"] = "chave-falsa",
+            ["Gemini:ModeloChat"] = "modelo-de-chat",
+            ["Gemini:ModeloEmbedding"] = "modelo-de-embedding",
         };
 
     // Os pedidos dos testes não têm IP e cairiam todos no mesmo limite.
@@ -64,6 +71,8 @@ public sealed class ApiDeTeste : WebApplicationFactory<Program>
             .. ConfiguracaoMinima.Select(c => (c.Key, c.Value)),
             ("Cors:Origens", OrigemPermitida),
             .. SemLimites,
+            // Espaçados, os pedidos ao serviço de IA fariam o teste esperar.
+            ("Indexacao:PedidosPorMinuto", "1000000"),
             .. configuracao,
         ];
     }
@@ -74,11 +83,15 @@ public sealed class ApiDeTeste : WebApplicationFactory<Program>
         : this("Testes", [("ConnectionStrings:Default", banco.Conexao), .. configuracao]) =>
         _comBanco = true;
 
+    public bool ComWorker { get; init; }
+
     public LogEmMemoria Log { get; } = new();
 
     public RelogioDeTeste Relogio { get; } = new();
 
     public ArmazenamentoEmMemoria Armazenamento { get; } = new();
+
+    public IaFalsa Ia { get; } = new();
 
     public FalhaNoCommit Commit { get; } = new();
 
@@ -109,6 +122,16 @@ public sealed class ApiDeTeste : WebApplicationFactory<Program>
             services.AddTransient<IStartupFilter, RotasDeTeste>();
             services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Relogio));
             services.Replace(ServiceDescriptor.Singleton<IArmazenamento>(Armazenamento));
+            services.Replace(ServiceDescriptor.Singleton<IGeradorEmbedding>(Ia));
+            services.Replace(ServiceDescriptor.Singleton<IClienteLlm>(Ia));
+            services.Replace(ServiceDescriptor.Singleton<IModelosDeIa>(Ia));
+            if (!ComWorker)
+            {
+                // Ele pegaria documentos de outros testes. Quem testa a indexação chama o ciclo.
+                services.Remove(services.Single(
+                    s => s.ImplementationType == typeof(IndexadorWorker)));
+            }
+
             services.ConfigureDbContext<PlataformaDbContext>(o => o.AddInterceptors(Commit));
             services.Configure<PasswordHasherOptions>(o => o.IterationCount = 1);
             if (!_comBanco)

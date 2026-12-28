@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Plataforma.Application.Banco;
 using Plataforma.Application.Comum;
+using Plataforma.Application.Documentos;
+using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Usuarios;
 using Plataforma.Infrastructure.Banco;
 
@@ -15,7 +17,9 @@ public sealed class SeedRecusadoException(string mensagem) : Exception(mensagem)
 /// Grava os dados de demonstração que ainda não existem. O que já está no banco não muda, nem as
 /// datas nem as senhas.
 /// </summary>
-public sealed class Semeador(PlataformaDbContext banco, IRelogio relogio, string senha)
+/// <param name="arquivos">Nulo para gravar só o cadastro dos documentos.</param>
+public sealed class Semeador(
+    PlataformaDbContext banco, IRelogio relogio, string senha, IArmazenamento? arquivos)
 {
     /// <summary>Devolve quantas linhas gravou.</summary>
     public async Task<int> ExecutarAsync(CancellationToken cancelamento)
@@ -37,10 +41,33 @@ public sealed class Semeador(PlataformaDbContext banco, IRelogio relogio, string
         await AcrescentarAsync(equipes, e => e.Id, cancelamento);
         await AcrescentarAsync(
             Pessoas.CriarVinculos(datas), m => new { m.EquipeId, m.UsuarioId }, cancelamento);
-        await AcrescentarAsync(Acervo.Criar(equipes, datas), d => d.Id, cancelamento);
+        var acervo = Acervo.Criar(equipes, datas).ToList();
+        await AcrescentarAsync(acervo, d => d.Id, cancelamento);
+        await GuardarArquivoAsync(
+            acervo.Single(d => d.StatusIndexacao == StatusIndexacao.Pendente), cancelamento);
 
         // Um salvamento só: ou entra tudo, ou nada.
         return await banco.SaveChangesAsync(cancelamento);
+    }
+
+    /// <summary>
+    /// Só um documento da demonstração espera a indexação. O arquivo vai antes do cadastro, para o worker
+    /// não procurá-lo antes da hora. Vai também se o cadastro já existe, de um seed sem o armazenamento.
+    /// </summary>
+    private async Task GuardarArquivoAsync(Documento documento, CancellationToken cancelamento)
+    {
+        if (arquivos is null
+            || await banco.Documentos.IgnoreQueryFilters([Filtros.Organizacao]).AnyAsync(
+                d => d.Id == documento.Id && d.StatusIndexacao != StatusIndexacao.Pendente, cancelamento)
+            || await arquivos.BaixarAsync(
+                documento.CaminhoStorage, Stream.Null, long.MaxValue, cancelamento) != Download.NaoExiste)
+        {
+            return;
+        }
+
+        using var conteudo = new MemoryStream(ArquivosDoAcervo.ManualDeAssinaturaDigital());
+        await arquivos.EnviarAsync(
+            documento.CaminhoStorage, documento.MimeType, conteudo, cancelamento);
     }
 
     /// <summary>Uma empresa cadastrada de verdade indica que este não é um banco de demonstração.</summary>

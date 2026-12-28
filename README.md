@@ -2,7 +2,7 @@
 
 API da Gestia, um sistema para equipes guardarem documentos, consultarem o conteúdo deles por perguntas e registrarem decisões e ações. Feita em C# com ASP.NET Core; o front-end é uma aplicação Angular em outro repositório.
 
-A construção está no começo: por enquanto existem o acesso (entrada, cadastro da empresa, senha esquecida e sessão), o cadastro de pessoas e equipes e o envio de documentos, que ainda não são indexados.
+A construção está no começo: por enquanto existem o acesso (entrada, cadastro da empresa, senha esquecida e sessão), o cadastro de pessoas e equipes e o envio de documentos, que são lidos e indexados para as perguntas que virão.
 
 ## Requisitos
 
@@ -13,7 +13,7 @@ A construção está no começo: por enquanto existem o acesso (entrada, cadastr
 
 ```sh
 cp .env.example .env
-# Preencha ConnectionStrings__Default, Jwt__Chave e as três Supabase__ no .env
+# Preencha ConnectionStrings__Default, Jwt__Chave, as três Supabase__ e as três Gemini__ no .env
 dotnet run --project src/Plataforma.Api
 ```
 
@@ -53,6 +53,24 @@ Se a gravação do documento falhar ou o envio for cancelado, o arquivo já guar
 | "Arquivo sem documento ficou no armazenamento" | A exclusão falhou |
 | "Arquivo sem documento pode aparecer no armazenamento" | O envio foi interrompido sem resposta, e o serviço ainda pode terminá-lo |
 
+## Indexação
+
+Um serviço de fundo, dentro da própria API, lê cada documento enviado: extrai o texto, divide-o em trechos, gera os vetores da busca e até três perguntas sugeridas com o Gemini. O documento passa de `Pendente` a `Processando` e a `Indexado`, ou a `Erro`, com o motivo.
+
+O texto dos documentos é enviado ao Gemini. No plano gratuito, o Google pode usar o que recebe para melhorar os produtos dele: não envie documento sigiloso com uma chave desse plano.
+
+A fila fica no banco. Se a API parar no meio, o documento volta à fila; se ela cair, ele é retomado em até 10 minutos.
+
+| O que falhou | O que acontece |
+| --- | --- |
+| Arquivo ilegível, com senha, sem texto ou grande demais | `Erro` na hora |
+| Cota do Gemini ou serviço fora do ar | A fila toda espera, de 1 minuto a 1 hora. `Erro` depois de 3 dias do envio |
+| O Gemini demorou a responder | Só o documento espera, 15 minutos. `Erro` depois de 3 dias do envio |
+| Chave ou modelo do Gemini errado | A fila toda espera 5 minutos por vez, com log crítico. `Erro` depois de 1 hora do envio |
+| Outra falha | Até 5 tentativas, com esperas de 1 a 30 minutos |
+
+PDF digitalizado, só com imagens, não é aceito. Tabela de PDF é lida linha a linha quando as linhas da grade estão desenhadas; sem elas, é lida como texto comum. No DOCX, o número da página é aproximado, porque o formato não o guarda.
+
 ## Banco de dados
 
 A API usa um papel sem permissão para criar ou alterar tabelas, `gestia_app`. O script, as migrations e o seed usam outro, o dono das tabelas, que é sempre o mesmo nos três passos. Ele vai em `ConnectionStrings__Migracoes`.
@@ -85,7 +103,7 @@ Para criar uma migration depois de mudar o modelo:
 dotnet ef migrations add NomeDoEfeito --project src/Plataforma.Infrastructure --output-dir Banco/Migrations
 ```
 
-**3. Dados de demonstração**, opcionais. Empresas, equipes, documentos e pessoas fictícias, todas com a senha de `Seed__Senha`. Dos documentos entra só o cadastro: o arquivo não existe, então não há o que abrir:
+**3. Dados de demonstração**, opcionais. Empresas, equipes, documentos e pessoas fictícias, todas com a senha de `Seed__Senha`. Dos documentos entra só o cadastro, sem arquivo para abrir, menos o "Manual de Assinatura Digital": o seed envia um PDF dele ao Storage, e a API o indexa quando rodar:
 
 ```sh
 dotnet run --project src/Plataforma.Api -- seed
@@ -98,6 +116,8 @@ O destino é o banco de `ConnectionStrings__Migracoes`. Se ele não estiver nest
 ```sh
 dotnet run --project src/Plataforma.Api -- seed --destino host/banco
 ```
+
+O arquivo vai para o Storage das variáveis `Supabase__`. Sem elas, ou com o banco nesta máquina e o Storage fora dela, o comando avisa, grava só o cadastro e segue. Rodar de novo com o Storage certo envia o arquivo que faltou, desde que a API ainda não tenha tentado indexá-lo.
 
 O seed também se recusa a rodar com `ASPNETCORE_ENVIRONMENT=Production`. O `dotnet run` acima não chega a esse caso, porque o perfil de execução do projeto sempre define `Development`. Para usar o ambiente definido no terminal, acrescente `--no-launch-profile` antes de `--`.
 
@@ -121,7 +141,9 @@ ConnectionStrings__Testes='Host=127.0.0.1;Port=5432;Database=postgres;Username=p
 
 As variáveis estão descritas em [.env.example](.env.example). Em desenvolvimento, a API lê o arquivo `.env` da raiz, que não vai para o git. Uma variável definida no ambiente vale mais que a do arquivo. Em produção, o `.env` não é lido.
 
-Um valor inválido impede a API de subir, e a mensagem diz qual variável corrigir. São obrigatórias `ConnectionStrings__Default`, `Jwt__Chave`, `Front__Url`, `Supabase__Url`, `Supabase__ServiceKey` e `Supabase__Bucket`; em produção, também `Proxy__Segredo`.
+Um valor inválido impede a API de subir, e a mensagem diz qual variável corrigir. São obrigatórias `ConnectionStrings__Default`, `Jwt__Chave`, `Front__Url`, `Supabase__Url`, `Supabase__ServiceKey`, `Supabase__Bucket`, `Gemini__ApiKey`, `Gemini__ModeloChat` e `Gemini__ModeloEmbedding`; em produção, também `Proxy__Segredo`.
+
+Uma chave ou um modelo do Gemini que não existe não impede a subida: a API confere os dois modelos em segundo plano e registra uma linha crítica no log.
 
 ## Estrutura
 
