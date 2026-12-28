@@ -15,6 +15,7 @@ namespace Plataforma.Tests.Apoio;
 /// </summary>
 public sealed class BancoDeTeste(ServidorDeTeste servidor) : IAsyncLifetime
 {
+    private bool _exclusivo;
     private string? _nome;
     private ServiceProvider? _servicos;
 
@@ -25,14 +26,17 @@ public sealed class BancoDeTeste(ServidorDeTeste servidor) : IAsyncLifetime
     /// <summary>Banco vazio, só para quem chama.</summary>
     public static async Task<BancoDeTeste> CriarExclusivoAsync(ServidorDeTeste servidor)
     {
-        var banco = new BancoDeTeste(servidor) { _nome = await servidor.CriarBancoAsync() };
+        var banco = Exclusivo(servidor);
         await banco.InitializeAsync();
         return banco;
     }
 
+    /// <summary>Igual a <see cref="CriarExclusivoAsync"/>, mas só cria o banco ao ser iniciado.</summary>
+    public static BancoDeTeste Exclusivo(ServidorDeTeste servidor) => new(servidor) { _exclusivo = true };
+
     public async ValueTask InitializeAsync()
     {
-        _nome ??= await servidor.BancoComumAsync();
+        _nome ??= await (_exclusivo ? servidor.CriarBancoAsync() : servidor.BancoComumAsync());
 
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection([new("ConnectionStrings:Default", Conexao)])

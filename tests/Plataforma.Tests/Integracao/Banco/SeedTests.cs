@@ -2,11 +2,16 @@ using System.Net.Http.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Hosting.Internal;
+using Plataforma.Application.Comum;
+using Plataforma.Application.Documentos;
+using Plataforma.Application.Indexacao;
 using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Organizacoes;
 using Plataforma.Domain.Usuarios;
+using Plataforma.Infrastructure.Banco;
 using Plataforma.Infrastructure.Seed;
 using Plataforma.Tests.Apoio;
 
@@ -70,6 +75,7 @@ public sealed class SeedTests(ServidorDeTeste servidor, BancoDeTeste comum)
 
         Assert.True(codigo == 0, saida);
         Assert.Contains("Linhas gravadas: 61", saida);
+        Assert.Contains("O arquivo de demonstração não vai ser enviado", saida);
         // Só os da empresa: o do outro cliente fica de fora.
         var lidos = await escopo.Banco.Documentos.AsNoTracking()
             .Include(d => d.EnviadoPor).ToListAsync(Cancelamento);
@@ -90,6 +96,49 @@ public sealed class SeedTests(ServidorDeTeste servidor, BancoDeTeste comum)
         Assert.Equal(
             StatusDocumento.Substituido,
             lidos.Single(d => d.Id == politica.SubstituiDocumentoId).Status);
+    }
+
+    [Fact]
+    public async Task Documento_na_fila_ganha_um_arquivo_e_o_worker_o_indexa()
+    {
+        await using var banco = await BancoDeTeste.CriarExclusivoAsync(servidor);
+        await using var api = new ApiDeTeste(banco);
+        var relogio = api.Services.GetRequiredService<IRelogio>();
+        await SemearAsync(null);
+        Assert.Empty(api.Armazenamento.Arquivos);
+
+        // O cadastro já existe, sem o arquivo. Repetir não troca o que já foi enviado.
+        await SemearAsync(api.Armazenamento);
+        var (caminho, arquivo) = Assert.Single(api.Armazenamento.Arquivos);
+        await SemearAsync(api.Armazenamento);
+        Assert.Equal(arquivo, Assert.Single(api.Armazenamento.Arquivos).Value);
+        Assert.Equal(
+            $"org/{Ids.Empresa.Aurora}/equipe/{Ids.Equipe.Juridico}/{Ids.De(301)}.pdf", caminho);
+        Assert.True(await api.Services.GetRequiredService<CicloDeIndexacao>()
+            .ExecutarAsync(Cancelamento));
+
+        await using var escopo = banco.Abrir(Ids.Empresa.Aurora);
+        var manual = await escopo.Banco.Documentos.SingleAsync(d => d.Id == Ids.De(301), Cancelamento);
+        Assert.Equal((StatusIndexacao.Indexado, 2), (manual.StatusIndexacao, manual.TotalPaginas));
+        var trechos = await escopo.Banco.TrechosDocumento.OrderBy(t => t.Ordem).ToListAsync(Cancelamento);
+        Assert.Equal(
+            [
+                "Manual de Assinatura Digital", "1. Quando usar", "2. Tipos de assinatura",
+                "3. Certificado digital", "4. Como assinar", "5. Guarda",
+            ],
+            trechos.Where(t => t.EhTitulo).Select(t => t.Conteudo));
+        Assert.Equal(16, trechos.Count);
+
+        // Depois de indexado, o seed não mexe mais no arquivo.
+        api.Armazenamento.Arquivos.Clear();
+        await SemearAsync(api.Armazenamento);
+        Assert.Empty(api.Armazenamento.Arquivos);
+
+        async Task SemearAsync(IArmazenamento? arquivos)
+        {
+            await using var dono = FabricaDeMigrations.Criar(banco.ConexaoDoDono);
+            await new Semeador(dono, relogio, Senha, arquivos).ExecutarAsync(Cancelamento);
+        }
     }
 
     /// <summary>O que as telas de equipes e de pessoas mostram na demonstração.</summary>

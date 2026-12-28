@@ -1,8 +1,4 @@
-using System.Collections.Concurrent;
-using System.Net;
 using System.Text;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,41 +23,20 @@ public sealed class SupabaseStorageTests : IAsyncLifetime
 
     private static readonly TimeSpan Validade = TimeSpan.FromMinutes(5);
 
-    private readonly ConcurrentQueue<Pedido> _pedidos = new();
     private readonly LogEmMemoria _log = new();
-    private readonly WebApplication _servidor;
+    private readonly ServidorHttpLocal _servidor = new();
     private ServiceProvider? _servicos;
-    private RequestDelegate _responder = _ => Task.CompletedTask;
-
-    public SupabaseStorageTests()
-    {
-        var builder = WebApplication.CreateSlimBuilder();
-        builder.Logging.ClearProviders();
-        builder.WebHost.UseUrls("http://127.0.0.1:0");
-        _servidor = builder.Build();
-        _servidor.Run(async contexto =>
-        {
-            using var corpo = new MemoryStream();
-            await contexto.Request.Body.CopyToAsync(corpo, contexto.RequestAborted);
-            _pedidos.Enqueue(new Pedido(
-                $"{contexto.Request.Method} {contexto.Request.Path}",
-                contexto.Request.Headers["apikey"].ToString(),
-                contexto.Request.ContentType,
-                Encoding.UTF8.GetString(corpo.ToArray())));
-            await _responder(contexto);
-        });
-    }
 
     private static CancellationToken Cancelamento => TestContext.Current.CancellationToken;
 
     private IArmazenamento Armazenamento => _servicos!.GetRequiredService<IArmazenamento>();
 
-    private string Raiz => $"{_servidor.Urls.Single()}/storage/v1";
+    private string Raiz => $"{_servidor.Url}/storage/v1";
 
     public async ValueTask InitializeAsync()
     {
-        await _servidor.StartAsync(Cancelamento);
-        _servicos = Conectar(_servidor.Urls.Single());
+        await _servidor.IniciarAsync();
+        _servicos = Conectar(_servidor.Url);
     }
 
     public async ValueTask DisposeAsync()
@@ -76,9 +51,9 @@ public sealed class SupabaseStorageTests : IAsyncLifetime
         await Armazenamento.EnviarAsync(Caminho, "application/pdf", Conteudo("%PDF-"), Cancelamento);
 
         Assert.Equal(
-            new Pedido(
+            new ServidorHttpLocal.Pedido(
                 $"POST /storage/v1/object/documentos/{Caminho}", Chave, "application/pdf", "%PDF-"),
-            Assert.Single(_pedidos));
+            Assert.Single(_servidor.Pedidos));
     }
 
     [Theory]
@@ -93,7 +68,7 @@ public sealed class SupabaseStorageTests : IAsyncLifetime
 
         Assert.Equal(
             $"{Raiz}/object/sign/documentos/{Caminho}?token={Token}{sufixo}", link!.OriginalString);
-        var pedido = Assert.Single(_pedidos);
+        var pedido = Assert.Single(_servidor.Pedidos);
         Assert.Equal($"POST /storage/v1/object/sign/documentos/{Caminho}", pedido.Destino);
         Assert.Equal("""{"expiresIn":300}""", pedido.Corpo);
     }
@@ -107,7 +82,7 @@ public sealed class SupabaseStorageTests : IAsyncLifetime
 
         Assert.Equal(apagou, await Armazenamento.ApagarAsync(Caminho, Cancelamento));
 
-        var pedido = Assert.Single(_pedidos);
+        var pedido = Assert.Single(_servidor.Pedidos);
         Assert.Equal("DELETE /storage/v1/object/documentos", pedido.Destino);
         Assert.Equal($$"""{"prefixes":["{{Caminho}}"]}""", pedido.Corpo);
     }
@@ -122,6 +97,84 @@ public sealed class SupabaseStorageTests : IAsyncLifetime
 
         Assert.Null(await Armazenamento.CriarLinkAsync(Caminho, Validade, null, Cancelamento));
         Assert.False(await Armazenamento.ApagarAsync(Caminho, Cancelamento));
+    }
+
+    [Fact]
+    public async Task Baixa_o_conteudo_ate_o_tamanho_pedido()
+    {
+        var conteudo = new byte[300_000];
+        Random.Shared.NextBytes(conteudo);
+        _servidor.AoPedir = async contexto =>
+        {
+            // Sem dizer o tamanho antes.
+            await contexto.Response.Body.WriteAsync(conteudo.AsMemory(0, 100_000), Cancelamento);
+            await contexto.Response.Body.FlushAsync(Cancelamento);
+            await contexto.Response.Body.WriteAsync(conteudo.AsMemory(100_000), Cancelamento);
+        };
+        using var exato = new MemoryStream();
+        using var menor = new MemoryStream();
+
+        Assert.Equal(
+            Download.Completo,
+            await Armazenamento.BaixarAsync(Caminho, exato, conteudo.Length, Cancelamento));
+        Assert.Equal(
+            Download.GrandeDemais,
+            await Armazenamento.BaixarAsync(Caminho, menor, conteudo.Length - 1, Cancelamento));
+
+        Assert.Equal(conteudo, exato.ToArray());
+        Assert.True(menor.Length < conteudo.Length);
+        Assert.All(_servidor.Pedidos, p => Assert.Equal(
+            new ServidorHttpLocal.Pedido(
+                $"GET /storage/v1/object/documentos/{Caminho}", Chave, null, ""),
+            p));
+    }
+
+    [Theory]
+    [InlineData(400, NaoAchou, true)]
+    [InlineData(400, """{ "statusCode": "404", "error": "Bucket not found" }""", false)]
+    [InlineData(401, """{ "statusCode": "401", "error": "Invalid" }""", false)]
+    [InlineData(500, NaoAchou, false)]
+    public async Task Download_separa_arquivo_ausente_de_falha(int status, string corpo, bool ausente)
+    {
+        Responder(status, corpo);
+        var pedido = Armazenamento.BaixarAsync(Caminho, Stream.Null, 1, Cancelamento);
+
+        if (ausente)
+        {
+            Assert.Equal(Download.NaoExiste, await pedido);
+            Assert.Empty(_log.Linhas);
+        }
+        else
+        {
+            await Assert.ThrowsAsync<ArmazenamentoException>(() => pedido);
+            Assert.Equal([$"O armazenamento respondeu {status} ao pedido de download."], _log.Linhas);
+        }
+    }
+
+    [Fact]
+    public async Task Download_que_cai_ou_para_no_meio_e_falha()
+    {
+        _servidor.AoPedir = async contexto =>
+        {
+            contexto.Response.ContentLength = 100;
+            await contexto.Response.Body.WriteAsync(new byte[10], Cancelamento);
+            await contexto.Response.Body.FlushAsync(Cancelamento);
+            contexto.Abort();
+        };
+        var queda = await Assert.ThrowsAsync<ArmazenamentoException>(() =>
+            Armazenamento.BaixarAsync(Caminho, Stream.Null, 100, Cancelamento));
+        Assert.False(queda.Demorou);
+
+        _servidor.AoPedir = async contexto =>
+        {
+            await contexto.Response.Body.FlushAsync(Cancelamento);
+            await Task.Delay(TimeSpan.FromSeconds(30), contexto.RequestAborted);
+        };
+        await using var apressado = Conectar(_servidor.Url, "00:00:00.200");
+        var demora = await Assert.ThrowsAsync<ArmazenamentoException>(() =>
+            apressado.GetRequiredService<IArmazenamento>()
+                .BaixarAsync(Caminho, Stream.Null, 100, Cancelamento));
+        Assert.True(demora.Demorou);
     }
 
     [Theory]
@@ -148,7 +201,7 @@ public sealed class SupabaseStorageTests : IAsyncLifetime
     [Fact]
     public async Task Nao_segue_redirecionamento_porque_a_chave_iria_junto()
     {
-        _responder = contexto =>
+        _servidor.AoPedir = contexto =>
         {
             contexto.Response.Redirect("/outro");
             return Task.CompletedTask;
@@ -157,14 +210,14 @@ public sealed class SupabaseStorageTests : IAsyncLifetime
         await Assert.ThrowsAsync<ArmazenamentoException>(() =>
             Armazenamento.CriarLinkAsync(Caminho, Validade, null, Cancelamento));
 
-        Assert.Single(_pedidos);
+        Assert.Single(_servidor.Pedidos);
     }
 
     [Fact]
     public async Task Servidor_lento_ou_fora_do_ar_vira_falha_e_cancelamento_nao()
     {
-        _responder = contexto => Task.Delay(TimeSpan.FromSeconds(30), contexto.RequestAborted);
-        await using var apressado = Conectar(_servidor.Urls.Single(), "00:00:00.200");
+        _servidor.AoPedir = contexto => Task.Delay(TimeSpan.FromSeconds(30), contexto.RequestAborted);
+        await using var apressado = Conectar(_servidor.Url, "00:00:00.200");
         await using var foraDoAr = Conectar("http://127.0.0.1:1");
 
         Assert.Equal("O armazenamento não respondeu a tempo.", await FalharAsync(apressado));
@@ -192,11 +245,7 @@ public sealed class SupabaseStorageTests : IAsyncLifetime
         Assert.Equal(["O armazenamento respondeu 500 ao pedido de envio."], _log.Linhas);
     }
 
-    private void Responder(int status, string corpo) => _responder = contexto =>
-    {
-        contexto.Response.StatusCode = status;
-        return contexto.Response.WriteAsync(corpo, contexto.RequestAborted);
-    };
+    private void Responder(int status, string corpo) => _servidor.Responder(status, corpo);
 
     private ServiceProvider Conectar(string url, string prazo = "00:00:10")
     {
@@ -216,6 +265,4 @@ public sealed class SupabaseStorageTests : IAsyncLifetime
     }
 
     private static MemoryStream Conteudo(string texto) => new(Encoding.UTF8.GetBytes(texto));
-
-    private sealed record Pedido(string Destino, string Chave, string? Tipo, string Corpo);
 }

@@ -31,6 +31,14 @@ public sealed class ConfiguracaoTests
     [InlineData("Testes", "Supabase:ServiceKey", "", "Supabase__ServiceKey")]
     [InlineData("Testes", "Supabase:ServiceKey", "chave-sigilosa\n", "Supabase__ServiceKey")]
     [InlineData("Testes", "Supabase:Bucket", " ", "Supabase__Bucket")]
+    [InlineData("Testes", "Gemini:ApiKey", "", "Gemini__ApiKey")]
+    [InlineData("Testes", "Gemini:ApiKey", "chave-sigilosa\n", "Gemini__ApiKey")]
+    [InlineData("Testes", "Gemini:ModeloChat", "", "Gemini__ModeloChat")]
+    [InlineData("Testes", "Gemini:ModeloEmbedding", "../outro", "Gemini__ModeloEmbedding")]
+    [InlineData("Testes", "Gemini:Url", "http://ia.exemplo", "Gemini__Url")]
+    [InlineData("Testes", "Indexacao:PaginasDoPdf", "0", "Indexacao__")]
+    [InlineData("Testes", "Indexacao:PedidosPorMinuto", "0", "Indexacao__")]
+    [InlineData("Testes", "Indexacao:TempoDeExtracao", "00:05:01", "Indexacao__")]
     [InlineData("Production", "Proxy:Segredo", " ", "Proxy__Segredo")]
     public async Task Valor_invalido_impede_a_inicializacao_e_diz_a_variavel(
         string ambiente, string chave, string valor, string variavel)
