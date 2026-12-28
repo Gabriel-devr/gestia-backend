@@ -224,6 +224,23 @@ public sealed partial class GerarTests : IClassFixture<ApiComBanco>
             .LerCorpoAsync(HttpStatusCode.Created);
     }
 
+    /// <summary>Cada item vira uma linha, e o número inventado em um não derruba os outros.</summary>
+    [Fact]
+    public async Task Lista_escrita_em_uma_linha_so_sai_com_um_item_por_linha()
+    {
+        var cena = await CenaDeRelatorios.CriarAsync(_api);
+        await cena.GravarAsync(cena.Decisao("Prazo de 15 dias"), cena.Decisao("Outra"));
+        Ia.NoLlm = _ => Task.FromResult(CenaDeRelatorios.Responder(
+            "- O prazo é de 15 dias. - A economia foi de 30%. - **Outra** regra pré-aprovada - ou quase - segue.",
+            ""));
+
+        var corpo = await (await cena.GerarAsync()).LerCorpoAsync(HttpStatusCode.Created);
+
+        Assert.Contains(
+            "- O prazo é de 15 dias.\n\n- **Outra** regra pré-aprovada - ou quase - segue.\n\n",
+            corpo.GetProperty("conteudoMarkdown").GetString());
+    }
+
     /// <summary>Há duas decisões aguardando e uma ação. O que o modelo inventa não chega à tela.</summary>
     [Theory]
     [InlineData("A equipe propôs sete decisões.")]
