@@ -1,0 +1,129 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Hosting.Internal;
+using Plataforma.Domain.Organizacoes;
+using Plataforma.Domain.Usuarios;
+using Plataforma.Infrastructure.Seed;
+using Plataforma.Tests.Apoio;
+
+namespace Plataforma.Tests.Integracao.Banco;
+
+public sealed class SeedTests(ServidorDeTeste servidor, BancoDeTeste comum)
+    : IClassFixture<BancoDeTeste>
+{
+    private const string Senha = "senha só deste teste";
+
+    private static CancellationToken Cancelamento => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Roda_duas_vezes_sem_duplicar_nem_mudar_o_que_existe()
+    {
+        await using var banco = await BancoDeTeste.CriarExclusivoAsync(servidor);
+
+        var (codigo, saida) = await SemearAsync(banco);
+        Assert.True(codigo == 0, saida);
+        await using var escopo = banco.Abrir(Ids.Empresa.Aurora);
+        var lido = escopo.Banco;
+        var hash = await lido.Usuarios.Where(u => u.Id == Ids.Pessoa.Marina)
+            .Select(u => u.SenhaHash).SingleAsync(Cancelamento);
+
+        (codigo, saida) = await SemearAsync(banco);
+
+        Assert.True(codigo == 0, saida);
+        Assert.Contains("Linhas gravadas: 0", saida);
+        Assert.Equal(12, await lido.Organizacoes.IgnoreQueryFilters().CountAsync(Cancelamento));
+        Assert.Equal(45, await lido.Usuarios.IgnoreQueryFilters().CountAsync(Cancelamento));
+        Assert.Equal(4, await lido.Equipes.IgnoreQueryFilters().CountAsync(Cancelamento));
+        Assert.Equal(
+            [("Compras", 11), ("Engenharia de Projetos", 23), ("Jurídico", 8)],
+            (await lido.Equipes.OrderBy(e => e.Nome)
+                .Select(e => new
+                {
+                    e.Nome,
+                    Membros = lido.MembrosEquipe.Count(m => m.EquipeId == e.Id && m.SaiuEm == null),
+                })
+                .ToListAsync(Cancelamento)).Select(e => (e.Nome, e.Membros)));
+
+        var marina = await lido.Usuarios.SingleAsync(u => u.Id == Ids.Pessoa.Marina, Cancelamento);
+        Assert.Equal(("Marina Couto", "marina.couto@aurora.com.br"), (marina.Nome, marina.Email));
+        Assert.Equal(hash, marina.SenhaHash);
+        Assert.Equal(
+            PasswordVerificationResult.Success,
+            new PasswordHasher<Usuario>().VerifyHashedPassword(marina, marina.SenhaHash, Senha));
+    }
+
+    [Fact]
+    public async Task Recusa_banco_com_empresa_de_verdade()
+    {
+        await comum.GravarAsync(Exemplos.Empresa());
+
+        var (codigo, saida) = await SemearAsync(comum);
+
+        Assert.Equal(1, codigo);
+        Assert.Contains("empresas que não são do seed", saida);
+        await using var escopo = comum.Abrir(Ids.Empresa.Aurora);
+        Assert.False(await escopo.Banco.Organizacoes.AnyAsync(Cancelamento));
+    }
+
+    [Theory]
+    [InlineData("Production", Senha, "não roda em produção")]
+    [InlineData("Development", " ", "Seed__Senha")]
+    public async Task Recusa_antes_de_abrir_a_conexao(string ambiente, string senha, string motivo)
+    {
+        var (codigo, saida) = await SemearAsync(ApiDeTeste.ConexaoFalsa, ambiente, senha);
+
+        Assert.Equal(1, codigo);
+        Assert.Contains(motivo, saida);
+    }
+
+    [Theory]
+    [InlineData("--destino")]
+    [InlineData("--destino", " ")]
+    [InlineData("--destino=127.0.0.1/nenhum")]
+    [InlineData("--forcar")]
+    [InlineData("--destino", "127.0.0.1/nenhum", "--forcar")]
+    public async Task Argumento_desconhecido_ou_incompleto_e_erro(params string[] argumentos)
+    {
+        var (codigo, saida) = await SemearAsync(
+            ApiDeTeste.ConexaoFalsa, "Development", Senha, argumentos);
+
+        Assert.Equal(1, codigo);
+        Assert.Contains("Uso: seed [--destino host/banco]", saida);
+    }
+
+    [Theory]
+    [InlineData]
+    [InlineData("--destino", "outro.exemplo/postgres")]
+    public async Task Fora_desta_maquina_recusa_sem_o_destino_certo_e_nao_mostra_a_conta(
+        params string[] argumentos)
+    {
+        // O nome .invalid nunca resolve: tentar conectar daria exceção, e não recusa.
+        var (codigo, saida) = await SemearAsync(
+            "Host=banco.invalid;Database=postgres;Username=conta-secreta;Password=senha-secreta",
+            "Development", Senha, argumentos);
+
+        Assert.Equal(1, codigo);
+        Assert.Contains("--destino banco.invalid/postgres", saida);
+        Assert.DoesNotContain("secreta", saida);
+    }
+
+    private static Task<(int Codigo, string Saida)> SemearAsync(BancoDeTeste banco) =>
+        SemearAsync(banco.ConexaoDoDono, "Development", Senha);
+
+    private static async Task<(int Codigo, string Saida)> SemearAsync(
+        string conexao, string ambiente, string senha, params string[] argumentos)
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(
+        [
+            new("ConnectionStrings:Migracoes", conexao),
+            new("Seed:Senha", senha),
+        ]).Build();
+        await using var saida = new StringWriter();
+        var codigo = await ComandoSeed.ExecutarAsync(
+            argumentos, config, new HostingEnvironment { EnvironmentName = ambiente }, saida,
+            Cancelamento);
+        return (codigo, saida.ToString());
+    }
+}

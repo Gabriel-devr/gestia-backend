@@ -3,8 +3,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Plataforma.Api;
-using Plataforma.Api.Configuracao;
 using Plataforma.Infrastructure;
+using Plataforma.Infrastructure.Configuracao;
+using Plataforma.Tests.Apoio;
 
 namespace Plataforma.Tests.Integracao;
 
@@ -13,6 +14,7 @@ public sealed class ConfiguracaoTests
     [Theory]
     [InlineData("Testes", "Cors:Origens", "*", "Cors__Origens")]
     [InlineData("Testes", "Cors:Origens", "https://site.exemplo/", "Cors__Origens")]
+    [InlineData("Testes", "ConnectionStrings:Default", " ", "ConnectionStrings__Default")]
     [InlineData("Testes", "Fuso", "Marte/Olimpo", "Fuso")]
     [InlineData("Production", "Proxy:Segredo", " ", "Proxy__Segredo")]
     public async Task Valor_invalido_impede_a_inicializacao_e_diz_a_variavel(
@@ -22,7 +24,12 @@ public sealed class ConfiguracaoTests
         // esconde o erro original.
         var builder = WebApplication.CreateBuilder(
             new WebApplicationOptions { EnvironmentName = ambiente });
-        builder.Configuration.AddInMemoryCollection([new(chave, valor)]);
+        builder.Configuration.AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:Default"] = ApiDeTeste.ConexaoFalsa,
+                [chave] = valor,
+            });
         builder.Services.AddInfrastructure(builder.Configuration);
         builder.Services.AddApi(builder.Configuration);
         await using var app = builder.Build();

@@ -1,11 +1,18 @@
 using Plataforma.Api;
-using Plataforma.Api.Configuracao;
 using Plataforma.Api.Pipeline;
 using Plataforma.Infrastructure;
+using Plataforma.Infrastructure.Configuracao;
+using Plataforma.Infrastructure.Seed;
 
 ArquivoEnv.CarregarSeLocal();
 
 var builder = WebApplication.CreateBuilder(args);
+
+if (args is [ComandoSeed.Nome, .. var argumentos])
+{
+    return await ComandoSeed.ExecutarAsync(
+        argumentos, builder.Configuration, builder.Environment, Console.Out);
+}
 
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddApi(builder.Configuration);
@@ -34,3 +41,4 @@ if (app.Environment.IsDevelopment())
 }
 
 app.Run();
+return 0;

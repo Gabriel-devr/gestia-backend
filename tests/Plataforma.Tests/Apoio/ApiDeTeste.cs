@@ -16,6 +16,9 @@ public sealed class ApiDeTeste : WebApplicationFactory<Program>
 {
     public const string OrigemPermitida = "https://site.exemplo";
 
+    /// <summary>Só satisfaz a configuração. Nada responde neste endereço.</summary>
+    public const string ConexaoFalsa = "Host=127.0.0.1;Port=1;Database=nenhum;Username=ninguem";
+
     private readonly string _ambiente;
     private readonly (string Chave, string Valor)[] _configuracao;
 
@@ -26,7 +29,12 @@ public sealed class ApiDeTeste : WebApplicationFactory<Program>
     internal ApiDeTeste(string ambiente, params (string Chave, string Valor)[] configuracao)
     {
         _ambiente = ambiente;
-        _configuracao = [("Cors:Origens", OrigemPermitida), .. configuracao];
+        _configuracao =
+        [
+            ("Cors:Origens", OrigemPermitida),
+            ("ConnectionStrings:Default", ConexaoFalsa),
+            .. configuracao,
+        ];
     }
 
     public LogEmMemoria Log { get; } = new();

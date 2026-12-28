@@ -1,6 +1,6 @@
 using DotNetEnv;
 
-namespace Plataforma.Api.Configuracao;
+namespace Plataforma.Infrastructure.Configuracao;
 
 /// <summary>Copia o <c>.env</c> para as variáveis de ambiente do processo, só na máquina local.</summary>
 public static class ArquivoEnv
