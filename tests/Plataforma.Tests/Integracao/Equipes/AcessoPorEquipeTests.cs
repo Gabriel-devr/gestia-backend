@@ -65,6 +65,11 @@ public sealed class AcessoPorEquipeTests(ApiComBanco api) : IClassFixture<ApiCom
     [InlineData("GET", "/equipes/{equipe}/membros", 200, 200, 403, 403, 404)]
     [InlineData("POST", "/equipes/{equipe}/membros", 400, 400, 403, 403, 404)]
     [InlineData("DELETE", "/equipes/{equipe}/membros/{diretor}", 409, 409, 403, 403, 404)]
+    [InlineData("GET", "/equipes/{equipe}/documentos", 200, 200, 403, 200, 404)]
+    [InlineData("POST", "/equipes/{equipe}/documentos", 400, 400, 403, 403, 404)]
+    [InlineData("POST", "/equipes/{equipe}/documentos/{documento}/substituir", 400, 400, 403, 403, 404)]
+    [InlineData("PATCH", "/equipes/{equipe}/documentos/{documento}/status", 400, 400, 403, 403, 404)]
+    [InlineData("GET", "/equipes/{equipe}/documentos/{documento}/arquivo", 200, 200, 403, 200, 404)]
     [InlineData("GET", "/usuarios", 200, 403, 403, 403, 200)]
     [InlineData("GET", "/usuarios/opcoes", 200, 200, 200, 403, 200)]
     [InlineData("POST", "/usuarios", 400, 400, 400, 403, 400)]
@@ -83,6 +88,7 @@ public sealed class AcessoPorEquipeTests(ApiComBanco api) : IClassFixture<ApiCom
         var endereco = "/api" + caminho
             .Replace("{equipe}", $"{elenco.Equipe}", StringComparison.Ordinal)
             .Replace("{diretor}", $"{elenco.DiretorId}", StringComparison.Ordinal)
+            .Replace("{documento}", $"{elenco.DocumentoId}", StringComparison.Ordinal)
             .Replace("{colega}", $"{elenco.ColegaId}", StringComparison.Ordinal);
 
         Assert.Equal(
@@ -116,7 +122,7 @@ public sealed class AcessoPorEquipeTests(ApiComBanco api) : IClassFixture<ApiCom
                 .All(a => !foraDaEmpresa.Contains(a.Policy)))
             .ToList();
 
-        Assert.True(rotas.Count >= 12);
+        Assert.True(rotas.Count >= 17);
         foreach (var rota in rotas)
         {
             // Um id que existe, para um 404 não se passar por recusa.
@@ -161,8 +167,10 @@ public sealed class AcessoPorEquipeTests(ApiComBanco api) : IClassFixture<ApiCom
             (colaborador, PapelEquipe.Colaborador),
             (colega, PapelEquipe.Colaborador));
         await empresa.EquipeAsync("Jurídico", (outro, PapelEquipe.Diretor));
+        var documento = await empresa.DocumentoAsync(equipe, diretor);
         return new Elenco(
             equipe,
+            documento.Id,
             diretor.Id,
             colega.Id,
             await TokenAsync(await api.CriarPessoaAsync(PapelSistema.SuperAdmin)),
@@ -177,6 +185,7 @@ public sealed class AcessoPorEquipeTests(ApiComBanco api) : IClassFixture<ApiCom
 
     private sealed record Elenco(
         Guid Equipe,
+        Guid DocumentoId,
         Guid DiretorId,
         Guid ColegaId,
         string SuperAdmin,

@@ -112,6 +112,41 @@ public sealed class AuditoriaTests(BancoDeTeste banco) : IClassFixture<BancoDeTe
     }
 
     [Fact]
+    public async Task Documento_registra_envio_e_vigencia_mas_nao_a_indexacao()
+    {
+        var empresa = Exemplos.Empresa();
+        var (equipe, pessoa) = (Exemplos.Equipe(empresa), Exemplos.Pessoa(empresa));
+        var documento = Exemplos.Documento(equipe, pessoa);
+        await banco.GravarAsync(empresa, equipe, pessoa, documento);
+
+        await using (var escopo = banco.Abrir(empresa.Id))
+        {
+            var lido = await escopo.Banco.Documentos.SingleAsync(Cancelamento);
+            lido.ConcluirIndexacao(3, Exemplos.Agora);
+            await escopo.Banco.SaveChangesAsync(Cancelamento);
+            lido.Revogar();
+            await escopo.Banco.SaveChangesAsync(Cancelamento);
+        }
+
+        var registros = await LerAsync(empresa);
+        ConferirDados(
+            $$"""
+            {
+              "equipeId": "{{equipe.Id}}",
+              "titulo": "Documento",
+              "tipo": "Norma",
+              "status": "Vigente",
+              "substituiDocumentoId": null
+            }
+            """,
+            Assert.Single(
+                registros, r => r.EntidadeId == documento.Id && r.Acao == AcaoAuditoria.Criou));
+        ConferirDados(
+            """{ "status": { "antes": "Vigente", "depois": "Revogado" } }""",
+            Assert.Single(registros, r => r.Acao == AcaoAuditoria.Alterou));
+    }
+
+    [Fact]
     public async Task Mudar_um_vinculo_sem_saber_a_empresa_e_erro()
     {
         await using var escopo = banco.Abrir();

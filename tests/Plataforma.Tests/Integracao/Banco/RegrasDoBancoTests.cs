@@ -1,4 +1,5 @@
 using Npgsql;
+using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 using Plataforma.Tests.Apoio;
 
@@ -15,6 +16,20 @@ public sealed class RegrasDoBancoTests(BancoDeTeste banco) : IClassFixture<Banco
     [InlineData("Usuario", "\"PapelSistema\" = 'SuperAdmin'", "CK_Usuario_OrganizacaoId")]
     [InlineData("Usuario", "\"OrganizacaoId\" = NULL", "CK_Usuario_OrganizacaoId")]
     [InlineData("MembroEquipe", "\"Papel\" = 'Visitante'", "CK_MembroEquipe_Papel")]
+    [InlineData("Documento", "\"Tipo\" = 'Carta'", "CK_Documento_Tipo")]
+    [InlineData("Documento", "\"Status\" = 'Vencido'", "CK_Documento_Status")]
+    [InlineData(
+        "Documento", "\"StatusIndexacao\" = 'Parado', \"IndexadoEm\" = NULL",
+        "CK_Documento_StatusIndexacao")]
+    [InlineData("Documento", "\"TamanhoBytes\" = 0", "CK_Documento_TamanhoBytes")]
+    [InlineData("Documento", "\"TamanhoBytes\" = 20971521", "CK_Documento_TamanhoBytes")]
+    [InlineData("Documento", "\"TotalPaginas\" = NULL", "CK_Documento_TotalPaginas")]
+    [InlineData("Documento", "\"TotalPaginas\" = 0", "CK_Documento_TotalPaginas")]
+    [InlineData("Documento", "\"ErroIndexacao\" = 'Falhou'", "CK_Documento_ErroIndexacao")]
+    [InlineData("Documento", "\"IndexadoEm\" = NULL", "CK_Documento_IndexadoEm")]
+    [InlineData("Documento", "\"IndexarAPartirDe\" = now()", "CK_Documento_IndexarAPartirDe")]
+    [InlineData("TrechoDocumento", "\"Pagina\" = 0", "CK_TrechoDocumento_Pagina")]
+    [InlineData("BlocoBusca", "\"OrdemFinal\" = 0", "CK_BlocoBusca_OrdemFinal")]
     public async Task Valor_fora_da_regra_e_recusado(
         string tabela, string mudanca, string regra)
     {
@@ -48,14 +63,68 @@ public sealed class RegrasDoBancoTests(BancoDeTeste banco) : IClassFixture<Banco
             PostgresErrorCodes.ForeignKeyViolation);
     }
 
+    [Theory]
+    [InlineData("TrechoDocumento", "FK_TrechoDocumento_Documento_DocumentoId_EquipeId")]
+    [InlineData("BlocoBusca", "FK_BlocoBusca_Documento_DocumentoId_EquipeId")]
+    [InlineData("PerguntaSugerida", "FK_PerguntaSugerida_Documento_DocumentoId_EquipeId")]
+    public async Task Parte_do_documento_e_sempre_da_equipe_dele(string tabela, string regra)
+    {
+        var condicao = await GravarUmDeCadaAsync(tabela);
+
+        await ErrosDoBanco.ConferirRecusaAsync(
+            () => ExecutarAsync(
+                $"UPDATE \"{tabela}\" SET \"EquipeId\" = gen_random_uuid() WHERE {condicao}"),
+            PostgresErrorCodes.ForeignKeyViolation, regra);
+    }
+
+    [Fact]
+    public async Task Documento_nao_substitui_o_de_outra_equipe()
+    {
+        var empresa = Exemplos.Empresa();
+        var pessoa = Exemplos.Pessoa(empresa);
+        var (uma, outra) = (Exemplos.Equipe(empresa, "Uma"), Exemplos.Equipe(empresa, "Outra"));
+        var (novo, alheio) = (Exemplos.Documento(uma, pessoa), Exemplos.Documento(outra, pessoa));
+        await banco.GravarAsync(empresa, pessoa, uma, outra, novo, alheio);
+
+        await ErrosDoBanco.ConferirRecusaAsync(
+            () => ExecutarAsync(
+                $"UPDATE \"Documento\" SET \"SubstituiDocumentoId\" = '{alheio.Id}' WHERE \"Id\" = '{novo.Id}'"),
+            PostgresErrorCodes.ForeignKeyViolation,
+            "FK_Documento_Documento_SubstituiDocumentoId_EquipeId");
+    }
+
+    [Fact]
+    public async Task Apagar_o_documento_leva_junto_as_partes_dele()
+    {
+        var condicao = await GravarUmDeCadaAsync("Documento");
+        var daParte = condicao.Replace("\"Id\"", "\"DocumentoId\"");
+        var contar =
+            $"""
+            SELECT (SELECT count(*) FROM "TrechoDocumento" WHERE {daParte})
+                 + (SELECT count(*) FROM "BlocoBusca" WHERE {daParte})
+                 + (SELECT count(*) FROM "PerguntaSugerida" WHERE {daParte})
+            """;
+        Assert.Equal(3L, await ExecutarAsync(contar));
+
+        await ExecutarAsync($"DELETE FROM \"Documento\" WHERE {condicao}");
+
+        Assert.Equal(0L, await ExecutarAsync(contar));
+    }
+
     /// <summary>Devolve a condição que acha, na tabela, a linha gravada aqui.</summary>
     private async Task<string> GravarUmDeCadaAsync(string tabela)
     {
         var empresa = Exemplos.Empresa();
         var (equipe, pessoa) = (Exemplos.Equipe(empresa), Exemplos.Pessoa(empresa));
+        var documento = Exemplos.Documento(equipe, pessoa);
+        documento.ConcluirIndexacao(1, Exemplos.Agora);
         await banco.GravarAsync(
             empresa, equipe, pessoa,
-            new MembroEquipe(equipe.Id, pessoa.Id, PapelEquipe.Diretor, Exemplos.Agora));
+            new MembroEquipe(equipe.Id, pessoa.Id, PapelEquipe.Diretor, Exemplos.Agora),
+            documento,
+            new TrechoDocumento(documento, 1, 1, null, "Texto", false, Exemplos.Agora),
+            Exemplos.Bloco(documento),
+            new PerguntaSugerida(documento, "Pergunta?", Exemplos.Agora));
 
         return tabela switch
         {
@@ -63,14 +132,17 @@ public sealed class RegrasDoBancoTests(BancoDeTeste banco) : IClassFixture<Banco
             "Equipe" => $"\"Id\" = '{equipe.Id}'",
             "Usuario" => $"\"Id\" = '{pessoa.Id}'",
             "MembroEquipe" => $"\"EquipeId\" = '{equipe.Id}'",
+            "Documento" => $"\"Id\" = '{documento.Id}'",
+            "TrechoDocumento" or "BlocoBusca" or "PerguntaSugerida" =>
+                $"\"DocumentoId\" = '{documento.Id}'",
             _ => throw new ArgumentOutOfRangeException(nameof(tabela), tabela, null),
         };
     }
 
-    private async Task ExecutarAsync(string sql)
+    private async Task<object?> ExecutarAsync(string sql)
     {
         await using var conexao = await banco.ConectarAsync();
         await using var comando = new NpgsqlCommand(sql, conexao);
-        await comando.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        return await comando.ExecuteScalarAsync(TestContext.Current.CancellationToken);
     }
 }

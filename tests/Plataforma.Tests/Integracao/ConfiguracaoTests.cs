@@ -25,6 +25,12 @@ public sealed class ConfiguracaoTests
     [InlineData("Testes", "Front:Url", "gestia.exemplo", "Front__Url")]
     [InlineData("Testes", "Email:Remetente", "gestia@exemplo.com", "Email__Remetente")]
     [InlineData("Testes", "Limites:Login", "0", "Limites__")]
+    [InlineData("Testes", "Supabase:Url", "", "Supabase__Url")]
+    [InlineData("Testes", "Supabase:Url", "http://projeto.exemplo", "Supabase__Url")]
+    [InlineData("Testes", "Supabase:Url", "https://projeto.exemplo/storage", "Supabase__Url")]
+    [InlineData("Testes", "Supabase:ServiceKey", "", "Supabase__ServiceKey")]
+    [InlineData("Testes", "Supabase:ServiceKey", "chave-sigilosa\n", "Supabase__ServiceKey")]
+    [InlineData("Testes", "Supabase:Bucket", " ", "Supabase__Bucket")]
     [InlineData("Production", "Proxy:Segredo", " ", "Proxy__Segredo")]
     public async Task Valor_invalido_impede_a_inicializacao_e_diz_a_variavel(
         string ambiente, string chave, string valor, string variavel)
@@ -44,6 +50,7 @@ public sealed class ConfiguracaoTests
             app.Services.GetRequiredService<IStartupValidator>().Validate);
 
         Assert.Contains(variavel, erro.Message);
+        Assert.DoesNotContain("sigilosa", erro.Message);
     }
 
     [Theory]
