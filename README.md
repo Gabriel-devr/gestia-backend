@@ -2,7 +2,7 @@
 
 API da Gestia, um sistema para equipes guardarem documentos, consultarem o conteúdo deles por perguntas e registrarem decisões e ações. Feita em C# com ASP.NET Core; o front-end é uma aplicação Angular em outro repositório.
 
-A construção está no começo: por enquanto existem o acesso (entrada, cadastro da empresa, senha esquecida e sessão), o cadastro de pessoas e equipes, o envio de documentos, que são lidos e indexados, o assistente, que responde perguntas com base neles, as decisões, as ações e os painéis.
+A construção está no começo: por enquanto existem o acesso (entrada, cadastro da empresa, senha esquecida e sessão), o cadastro de pessoas e equipes, o envio de documentos, que são lidos e indexados, o assistente, que responde perguntas com base neles, as decisões, as ações, os painéis e os relatórios de período.
 
 ## Requisitos
 
@@ -101,6 +101,19 @@ O Diretor cria as ações, avulsas ou ligadas a uma decisão aprovada, para algu
 
 Documento revogado ou substituído não aparece entre os que têm erro.
 
+## Relatórios
+
+O Diretor gera o relatório do que a equipe fez entre dois dias, e a resposta chega quando ele está pronto. O Admin pode ler os relatórios, mas não gerar. O período segue o fuso de `Fuso` e não termina no futuro. O relatório conta o que foi **criado** no período, pela situação de cada item na hora da geração, e não muda depois.
+
+Todos os números vêm do banco. O Gemini recebe as decisões, os trechos que as sustentam, as ações e os documentos do período, só os itens mais recentes quando são muitos, e escreve o texto. A API abre cada parte com os totais e confere o resto linha a linha:
+
+- um número que não está nos registros enviados tira a linha do relatório. Uma frase que conta decisões, ações ou documentos também, a não ser que repita um dos totais, na mesma situação e sem dizer mais nada;
+- uma citação que não aponta para um trecho enviado é apagada.
+
+A conferência é de números. Ela não garante que a frase em volta deles esteja certa. Os registros são enviados ao Gemini: vale para eles o mesmo cuidado dos documentos. Em um período sem nada, ele nem é chamado.
+
+As falhas são as mesmas do assistente, com prazo de 90 segundos e 3 relatórios por pessoa em um minuto. Se nenhuma linha passar na conferência, há uma nova tentativa e, depois, 503. Falha ou cancelamento não grava nada.
+
 ## Banco de dados
 
 A API usa um papel sem permissão para criar ou alterar tabelas, `gestia_app`. O script, as migrations e o seed usam outro, o dono das tabelas, que é sempre o mesmo nos três passos. Ele vai em `ConnectionStrings__Migracoes`.
@@ -133,7 +146,7 @@ Para criar uma migration depois de mudar o modelo:
 dotnet ef migrations add NomeDoEfeito --project src/Plataforma.Infrastructure --output-dir Banco/Migrations
 ```
 
-**3. Dados de demonstração**, opcionais. Empresas, equipes, documentos e pessoas fictícias, todas com a senha de `Seed__Senha`, algumas perguntas já respondidas pelo assistente, decisões e ações. O seed envia ao Storage um arquivo simples por documento. O "Manual de Assinatura Digital" fica na fila, e a API o indexa quando rodar:
+**3. Dados de demonstração**, opcionais. Empresas, equipes, documentos e pessoas fictícias, todas com a senha de `Seed__Senha`, algumas perguntas já respondidas pelo assistente, decisões, ações e relatórios. O seed envia ao Storage um arquivo simples por documento. O "Manual de Assinatura Digital" fica na fila, e a API o indexa quando rodar:
 
 ```sh
 dotnet run --project src/Plataforma.Api -- seed
