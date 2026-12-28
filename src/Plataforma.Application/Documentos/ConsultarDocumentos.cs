@@ -57,7 +57,7 @@ public sealed class ConsultarDocumentos(
         return banco.Documentos.Where(d => d.EquipeId == equipeId);
     }
 
-    private static IQueryable<DocumentoDaEquipe> Ver(IQueryable<Documento> documentos) =>
+    internal static IQueryable<DocumentoDaEquipe> Ver(IQueryable<Documento> documentos) =>
         documentos.Select(d => new DocumentoDaEquipe(
             d.Id,
             d.EquipeId,

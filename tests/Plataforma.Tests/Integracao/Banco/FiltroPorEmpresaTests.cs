@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Plataforma.Application.Banco;
 using Plataforma.Domain.Consultas;
+using Plataforma.Domain.Decisoes;
 using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Organizacoes;
@@ -80,6 +81,16 @@ public sealed class FiltroPorEmpresaTests(BancoDeTeste banco)
             _uma.Id,
             await lido.CitacoesConsulta
                 .Select(c => c.Consulta.Equipe.OrganizacaoId).SingleAsync(Cancelamento));
+        Assert.Equal(
+            _uma.Id,
+            await lido.Decisoes.Select(d => d.Equipe.OrganizacaoId).SingleAsync(Cancelamento));
+        Assert.Equal(
+            _uma.Id,
+            await lido.Set<FonteDecisao>()
+                .Select(f => f.Decisao.Equipe.OrganizacaoId).SingleAsync(Cancelamento));
+        Assert.Equal(
+            _uma.Id,
+            await lido.Acoes.Select(a => a.Equipe.OrganizacaoId).SingleAsync(Cancelamento));
         Assert.All(
             await lido.LogsAuditoria.ToListAsync(Cancelamento),
             l => Assert.Equal(_uma.Id, l.OrganizacaoId));
@@ -112,6 +123,8 @@ public sealed class FiltroPorEmpresaTests(BancoDeTeste banco)
             Exemplos.Bloco(documento),
             new PerguntaSugerida(documento, "Pergunta?", Exemplos.Agora),
             new Consulta(equipe.Id, pessoa.Id, "Pergunta?", "Texto [1]", [trecho.Id], Exemplos.Agora),
+            Exemplos.Decisao(equipe.Id, pessoa.Id, fontes: trecho),
+            Exemplos.Acao(equipe.Id, pessoa.Id, pessoa.Id),
         ];
     }
 
@@ -140,6 +153,9 @@ public sealed class FiltroPorEmpresaTests(BancoDeTeste banco)
             await Contar(banco.PerguntasSugeridas),
             await Contar(banco.Consultas),
             await Contar(banco.CitacoesConsulta),
+            await Contar(banco.Decisoes),
+            await Contar(banco.Set<FonteDecisao>()),
+            await Contar(banco.Acoes),
             await Contar(banco.LogsAuditoria),
         ];
 

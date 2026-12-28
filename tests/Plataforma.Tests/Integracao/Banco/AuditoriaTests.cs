@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Plataforma.Domain.Acoes;
 using Plataforma.Domain.Auditoria;
 using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Organizacoes;
@@ -144,6 +145,64 @@ public sealed class AuditoriaTests(BancoDeTeste banco) : IClassFixture<BancoDeTe
         ConferirDados(
             """{ "status": { "antes": "Vigente", "depois": "Revogado" } }""",
             Assert.Single(registros, r => r.Acao == AcaoAuditoria.Alterou));
+    }
+
+    [Fact]
+    public async Task Decisao_e_acao_registram_quem_decidiu_sem_os_textos_longos()
+    {
+        var empresa = Exemplos.Empresa();
+        var (equipe, autor, diretor) =
+            (Exemplos.Equipe(empresa), Exemplos.Pessoa(empresa), Exemplos.Pessoa(empresa));
+        var decisao = Exemplos.Decisao(equipe.Id, autor.Id);
+        var acao = Exemplos.Acao(equipe.Id, autor.Id, diretor.Id);
+        await banco.GravarAsync(empresa, equipe, autor, diretor);
+        await banco.GravarComEmpresaAsync(empresa.Id, decisao, acao);
+
+        await using (var escopo = banco.Abrir(empresa.Id, usuario: diretor.Id))
+        {
+            (await escopo.Banco.Decisoes.SingleAsync(Cancelamento))
+                .Rejeitar(diretor.Id, "Motivo reservado", Exemplos.Agora);
+            (await escopo.Banco.Acoes.SingleAsync(Cancelamento))
+                .MudarStatus(StatusAcao.Concluida, Exemplos.Agora);
+            await escopo.Banco.SaveChangesAsync(Cancelamento);
+        }
+
+        var registros = await LerAsync(empresa);
+        ConferirDados(
+            $$"""
+            {
+              "equipeId": "{{equipe.Id}}",
+              "titulo": "Decisão",
+              "status": "AguardandoAprovacao",
+              "propostaPorId": "{{autor.Id}}",
+              "avaliadaPorId": null,
+              "consultaOrigemId": null
+            }
+            """,
+            Assert.Single(registros, r => r.EntidadeId == decisao.Id && r.Acao == AcaoAuditoria.Criou));
+        ConferirDados(
+            $$"""
+            {
+              "status": { "antes": "AguardandoAprovacao", "depois": "Rejeitada" },
+              "avaliadaPorId": { "antes": null, "depois": "{{diretor.Id}}" }
+            }
+            """,
+            Assert.Single(registros, r => r.EntidadeId == decisao.Id && r.Acao == AcaoAuditoria.Alterou));
+        ConferirDados(
+            $$"""
+            {
+              "equipeId": "{{equipe.Id}}",
+              "decisaoId": null,
+              "titulo": "Ação",
+              "responsavelId": "{{autor.Id}}",
+              "prazo": "2099-01-01",
+              "status": "Aberta"
+            }
+            """,
+            Assert.Single(registros, r => r.EntidadeId == acao.Id && r.Acao == AcaoAuditoria.Criou));
+        ConferirDados(
+            """{ "status": { "antes": "Aberta", "depois": "Concluida" } }""",
+            Assert.Single(registros, r => r.EntidadeId == acao.Id && r.Acao == AcaoAuditoria.Alterou));
     }
 
     [Fact]

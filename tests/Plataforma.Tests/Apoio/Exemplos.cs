@@ -1,4 +1,6 @@
 using System.Security.Cryptography;
+using Plataforma.Domain.Acoes;
+using Plataforma.Domain.Decisoes;
 using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Organizacoes;
@@ -40,6 +42,20 @@ public static class Exemplos
 
     public static BlocoBusca Bloco(Documento documento) =>
         new(documento, 1, 1, "Texto", Vetor(0), 10, Agora);
+
+    /// <summary>Esperando avaliação.</summary>
+    public static Decisao Decisao(
+        Guid equipeId, Guid propostaPorId, string titulo = "Decisão", DateTimeOffset? em = null,
+        params IEnumerable<TrechoDocumento> fontes) =>
+        new(equipeId, propostaPorId, titulo, "Contexto", null, "Justificativa",
+            fontes.Select(t => new Evidencia(t.Id, t.DocumentoId)), null, em ?? Agora);
+
+    /// <summary>Aberta e avulsa, a não ser que venha de uma decisão.</summary>
+    public static Acao Acao(
+        Guid equipeId, Guid responsavelId, Guid criadaPorId, string titulo = "Ação", DateOnly? prazo = null,
+        Guid? decisaoId = null) =>
+        new(equipeId, decisaoId, titulo, null, responsavelId, criadaPorId,
+            prazo ?? new DateOnly(2099, 1, 1), Agora);
 
     /// <summary>Aponta para um eixo só. Dois eixos diferentes ficam à distância 1.</summary>
     public static float[] Vetor(int eixo)

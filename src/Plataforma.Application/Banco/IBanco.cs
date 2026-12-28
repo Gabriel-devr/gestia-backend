@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Plataforma.Domain.Acoes;
 using Plataforma.Domain.Consultas;
+using Plataforma.Domain.Decisoes;
 using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Organizacoes;
@@ -35,6 +37,10 @@ public interface IBanco
     DbSet<Consulta> Consultas { get; }
 
     DbSet<CitacaoConsulta> CitacoesConsulta { get; }
+
+    DbSet<Decisao> Decisoes { get; }
+
+    DbSet<Acao> Acoes { get; }
 
     /// <summary>Para abrir transações.</summary>
     DatabaseFacade Database { get; }

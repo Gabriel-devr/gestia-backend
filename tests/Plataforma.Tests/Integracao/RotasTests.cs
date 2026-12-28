@@ -17,18 +17,25 @@ public sealed class RotasTests
     private static readonly string[] Esperadas =
     [
         $"DELETE /api/equipes/{{equipeId:guid}}/membros/{{usuarioId:guid}}: GestaoDaEquipe",
+        $"GET /api/acoes/minhas: DaEmpresa",
+        $"GET /api/empresa/painel: AdminDaEmpresa",
+        $"GET /api/equipes/{{equipeId:guid}}/acoes: LeituraDaEquipe",
         $"GET /api/equipes/{{equipeId:guid}}/consultas/sugestoes: LeituraDaEquipe",
         $"GET /api/equipes/{{equipeId:guid}}/consultas/trechos-citados: LeituraDaEquipe",
         $"GET /api/equipes/{{equipeId:guid}}/consultas/{{id:guid}}: LeituraDaEquipe",
         $"GET /api/equipes/{{equipeId:guid}}/consultas: LeituraDaEquipe",
+        $"GET /api/equipes/{{equipeId:guid}}/decisoes/{{id:guid}}: LeituraDaEquipe",
+        $"GET /api/equipes/{{equipeId:guid}}/decisoes: LeituraDaEquipe",
         $"GET /api/equipes/{{equipeId:guid}}/documentos/{{id:guid}}/arquivo: LeituraDaEquipe",
         $"GET /api/equipes/{{equipeId:guid}}/documentos: LeituraDaEquipe",
         $"GET /api/equipes/{{equipeId:guid}}/membros: GestaoDaEquipe",
+        $"GET /api/equipes/{{equipeId:guid}}/painel: DiretorDaEquipe",
         $"GET /api/equipes/{{equipeId:guid}}: GestaoDaEquipe",
         $"GET /api/equipes: DirecaoOuAdmin",
         $"GET /api/me: Logado",
         $"GET /api/usuarios/opcoes: DirecaoOuAdmin",
         $"GET /api/usuarios: AdminDaEmpresa",
+        $"PATCH /api/equipes/{{equipeId:guid}}/acoes/{{id:guid}}/status: MembroDaEquipe",
         $"PATCH /api/equipes/{{equipeId:guid}}/documentos/{{id:guid}}/status: GestaoDaEquipe",
         $"PATCH /api/usuarios/{{id:guid}}/senha: DaEmpresa",
         $"PATCH /api/usuarios/{{id:guid}}/status: AdminDaEmpresa",
@@ -38,7 +45,11 @@ public sealed class RotasTests
         $"POST /api/auth/renovar: {Publica}",
         $"POST /api/auth/sair: {Publica}",
         $"POST /api/empresas/cadastro: {Publica}",
+        $"POST /api/equipes/{{equipeId:guid}}/acoes: DiretorDaEquipe",
         $"POST /api/equipes/{{equipeId:guid}}/consultas: LeituraDaEquipe",
+        $"POST /api/equipes/{{equipeId:guid}}/decisoes/{{id:guid}}/aprovar: DiretorDaEquipe",
+        $"POST /api/equipes/{{equipeId:guid}}/decisoes/{{id:guid}}/rejeitar: DiretorDaEquipe",
+        $"POST /api/equipes/{{equipeId:guid}}/decisoes: MembroDaEquipe",
         $"POST /api/equipes/{{equipeId:guid}}/documentos/{{id:guid}}/substituir: GestaoDaEquipe",
         $"POST /api/equipes/{{equipeId:guid}}/documentos: GestaoDaEquipe",
         $"POST /api/equipes/{{equipeId:guid}}/membros: GestaoDaEquipe",
@@ -83,18 +94,25 @@ public sealed class RotasTests
         Assert.Equal(
             [
                 "delete /api/equipes/{equipeId}/membros/{usuarioId} 204,401,403,404,409 com token",
+                "get /api/acoes/minhas 200,401,403 com token",
+                "get /api/empresa/painel 200,401,403 com token",
                 "get /api/equipes 200,401,403 com token",
                 "get /api/equipes/{equipeId} 200,401,403,404 com token",
+                "get /api/equipes/{equipeId}/acoes 200,401,403,404 com token",
                 "get /api/equipes/{equipeId}/consultas 200,401,403,404 com token",
                 "get /api/equipes/{equipeId}/consultas/sugestoes 200,401,403,404 com token",
                 "get /api/equipes/{equipeId}/consultas/trechos-citados 200,401,403,404 com token",
                 "get /api/equipes/{equipeId}/consultas/{id} 200,401,403,404 com token",
+                "get /api/equipes/{equipeId}/decisoes 200,401,403,404 com token",
+                "get /api/equipes/{equipeId}/decisoes/{id} 200,401,403,404 com token",
                 "get /api/equipes/{equipeId}/documentos 200,401,403,404 com token",
                 "get /api/equipes/{equipeId}/documentos/{id}/arquivo 200,401,403,404,503,504 com token",
                 "get /api/equipes/{equipeId}/membros 200,401,403,404 com token",
+                "get /api/equipes/{equipeId}/painel 200,401,403,404 com token",
                 "get /api/me 200,401 com token",
                 "get /api/usuarios 200,401,403 com token",
                 "get /api/usuarios/opcoes 200,401,403 com token",
+                "patch /api/equipes/{equipeId}/acoes/{id}/status 200,400,401,403,404 com token",
                 "patch /api/equipes/{equipeId}/documentos/{id}/status 200,400,401,403,404,409 com token",
                 "patch /api/usuarios/{id}/senha 204,400,401,403,404,409 com token",
                 "patch /api/usuarios/{id}/status 200,400,401,403,404,409 com token",
@@ -105,7 +123,13 @@ public sealed class RotasTests
                 "post /api/auth/sair 204",
                 "post /api/empresas/cadastro 201,400,409,429",
                 "post /api/equipes 201,400,401,403,409 com token",
+                "post /api/equipes/{equipeId}/acoes 201,400,401,403,404 com token",
                 "post /api/equipes/{equipeId}/consultas 201,400,401,403,404,429,503,504 com token",
+                "post /api/equipes/{equipeId}/decisoes 201,400,401,403,404 com token",
+                "post /api/equipes/{equipeId}/decisoes/{id}/aprovar "
+                    + "200,400,401,403,404,409 com token",
+                "post /api/equipes/{equipeId}/decisoes/{id}/rejeitar "
+                    + "200,400,401,403,404,409 com token",
                 "post /api/equipes/{equipeId}/documentos 202,400,401,403,404,409,503,504 com token",
                 "post /api/equipes/{equipeId}/documentos/{id}/substituir "
                     + "202,400,401,403,404,409,503,504 com token",
@@ -176,6 +200,55 @@ public sealed class RotasTests
                 "equipeNome:string", "id:string", "pergunta:string", "resposta:string", "usuario:Pessoa",
             ],
             Campos("Consulta"));
+        Assert.Equal(
+            [
+                "alternativas:string", "avaliadaEm:null|string", "avaliadaPor:Pessoa|null",
+                "comentarioAvaliacao:null|string", "consultaOrigemId:null|string", "contexto:string",
+                "criadoEm:string", "equipeId:string", "equipeNome:string", "fontes:array", "id:string",
+                "justificativa:string", "propostaPor:Pessoa", "status:StatusDecisao", "titulo:string",
+            ],
+            Campos("Decisao"));
+        Assert.Equal(
+            [
+                "alternativas:string", "consultaOrigemId:string", "contexto:string",
+                "justificativa:string", "titulo:string", "trechoIds:array de string",
+            ],
+            Campos("ProporDecisao"));
+        Assert.Equal(["contexto", "justificativa", "titulo"], Obrigatorios("ProporDecisao"));
+        Assert.Equal(
+            "uuid",
+            esquemas.GetProperty("ProporDecisao").GetProperty("properties").GetProperty("trechoIds")
+                .GetProperty("items").GetProperty("format").GetString());
+        Assert.Equal(["comentario:string"], Campos("AprovarDecisao"));
+        Assert.Equal(["comentario"], Obrigatorios("RejeitarDecisao"));
+        Assert.Equal(
+            [
+                "concluidaEm:null|string", "criadaPor:Pessoa", "criadoEm:string",
+                "decisao:DecisaoDeOrigem|null", "descricao:string", "equipeId:string", "equipeNome:string",
+                "id:string", "prazo:string", "responsavel:Pessoa", "status:StatusAcao", "titulo:string",
+            ],
+            Campos("Acao"));
+        Assert.Equal(["prazo", "responsavelId", "titulo"], Obrigatorios("CriarAcao"));
+        Assert.Equal(
+            "date",
+            esquemas.GetProperty("CriarAcao").GetProperty("properties").GetProperty("prazo")
+                .GetProperty("format").GetString());
+        Assert.Equal(
+            ["Aberta", "EmAndamento", "Concluida", "Cancelada"],
+            Valores(esquemas.GetProperty("MudarStatusDaAcao").GetProperty("properties")
+                .GetProperty("status")));
+        Assert.Equal(
+            [
+                "consultasNoMes:integer", "decisoesNoMes:integer", "documentos:integer",
+                "documentosNoMes:integer", "equipes:integer", "usuarios:integer",
+            ],
+            Campos("TotaisDaEmpresa"));
+        Assert.Equal(
+            [
+                "acoesAtrasadas:array", "acoesEmAndamento:array", "decisoesPendentes:array",
+                "documentosComErro:array", "equipeId:string", "equipeNome:string", "totais:TotaisDaEquipe",
+            ],
+            Campos("PainelEquipe"));
         string[] doTrecho =
         [
             "antes:array de string", "depois:array de string", "documentoId:string", "documentoTitulo:string",
@@ -208,6 +281,27 @@ public sealed class RotasTests
 
         IEnumerable<string?> Obrigatorios(string nome) => esquemas.GetProperty(nome)
             .GetProperty("required").EnumerateArray().Select(r => r.GetString()).Order();
+    }
+
+    [Fact]
+    public async Task Documento_descreve_os_filtros_e_o_corpo_que_pode_faltar()
+    {
+        var equipe = (await LerDocumentoAsync()).GetProperty("paths");
+
+        Assert.Equal(["propostaPorId:string", "status:StatusDecisao"], Filtros("decisoes"));
+        Assert.Equal(["responsavelId:string", "status:StatusAcao"], Filtros("acoes"));
+        Assert.False(CorpoObrigatorio("aprovar"));
+        Assert.True(CorpoObrigatorio("rejeitar"));
+
+        IEnumerable<string> Filtros(string lista) => equipe
+            .GetProperty($"/api/equipes/{{equipeId}}/{lista}").GetProperty("get")
+            .GetProperty("parameters").EnumerateArray()
+            .Where(p => p.GetProperty("in").GetString() == "query")
+            .Select(p => $"{p.GetProperty("name").GetString()}:{Tipo(p.GetProperty("schema"))}").Order();
+
+        bool CorpoObrigatorio(string avaliacao) => equipe
+            .GetProperty($"/api/equipes/{{equipeId}}/decisoes/{{id}}/{avaliacao}").GetProperty("post")
+            .GetProperty("requestBody").TryGetProperty("required", out var valor) && valor.GetBoolean();
     }
 
     [Theory]

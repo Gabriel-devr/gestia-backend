@@ -14,12 +14,26 @@ internal sealed class DatasDoSeed(IRelogio relogio)
     /// <summary>Um só, para o que for trazido para agora não trocar de ordem.</summary>
     private readonly DateTimeOffset _agora = relogio.Agora;
 
-    /// <summary>Instante no fuso configurado. Nunca passa de agora.</summary>
-    public DateTimeOffset Instante(string dia, int hora = 9, int minuto = 0)
+    /// <summary>Dia no calendário do fuso configurado, que pode estar no futuro.</summary>
+    public DateOnly Dia(string dia) => Trazer(
+        DateOnly.ParseExact(dia, "yyyy-MM-dd", CultureInfo.InvariantCulture));
+
+    /// <summary>Dia e hora juntos, como em <c>2026-12-14 10:30</c>.</summary>
+    public DateTimeOffset InstanteDe(string diaEHora)
     {
-        var distancia = DateOnly.ParseExact(dia, "yyyy-MM-dd", CultureInfo.InvariantCulture).DayNumber
-            - HojeNosExemplos.DayNumber;
-        var trazido = relogio.Hoje.AddDays(distancia);
+        var lido = DateTime.ParseExact(diaEHora, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+        return Instante(Trazer(DateOnly.FromDateTime(lido)), lido.Hour, lido.Minute);
+    }
+
+    /// <summary>Instante no fuso configurado. Nunca passa de agora.</summary>
+    public DateTimeOffset Instante(string dia, int hora = 9, int minuto = 0) =>
+        Instante(Dia(dia), hora, minuto);
+
+    private DateOnly Trazer(DateOnly dia) =>
+        relogio.Hoje.AddDays(dia.DayNumber - HojeNosExemplos.DayNumber);
+
+    private DateTimeOffset Instante(DateOnly trazido, int hora, int minuto)
+    {
         var instante = relogio.Periodo(trazido, trazido).Inicio.AddHours(hora).AddMinutes(minuto);
         return instante < _agora ? instante : _agora;
     }

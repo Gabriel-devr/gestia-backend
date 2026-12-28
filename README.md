@@ -2,7 +2,7 @@
 
 API da Gestia, um sistema para equipes guardarem documentos, consultarem o conteúdo deles por perguntas e registrarem decisões e ações. Feita em C# com ASP.NET Core; o front-end é uma aplicação Angular em outro repositório.
 
-A construção está no começo: por enquanto existem o acesso (entrada, cadastro da empresa, senha esquecida e sessão), o cadastro de pessoas e equipes, o envio de documentos, que são lidos e indexados, e o assistente, que responde perguntas com base neles.
+A construção está no começo: por enquanto existem o acesso (entrada, cadastro da empresa, senha esquecida e sessão), o cadastro de pessoas e equipes, o envio de documentos, que são lidos e indexados, o assistente, que responde perguntas com base neles, as decisões, as ações e os painéis.
 
 ## Requisitos
 
@@ -88,6 +88,19 @@ A mesma pergunta, na mesma equipe, reaproveita a resposta anterior enquanto as f
 
 Nenhuma dessas falhas grava a consulta. Para calibrar `Assistente__LimiteDeDistancia`, o log traz, a cada busca, quantos blocos vieram, a menor e a maior distância e o tempo, sem nenhum texto.
 
+## Decisões, ações e painéis
+
+Quem participa da equipe propõe decisões, com trechos dos documentos como evidência. Um Diretor da equipe aprova ou rejeita, e a rejeição exige o motivo. Quem propôs não avalia, nem sendo o único Diretor. Cada decisão é avaliada uma vez: se dois Diretores avaliarem ao mesmo tempo, o segundo recebe 409.
+
+O Diretor cria as ações, avulsas ou ligadas a uma decisão aprovada, para alguém ativo da equipe. O Colaborador muda o status só das próprias. O prazo é um dia, sem hora: a ação atrasa quando ele termina no fuso de `Fuso`.
+
+| Painel | O que mostra |
+| --- | --- |
+| Da equipe, para o Diretor | Decisões esperando avaliação, ações atrasadas e em andamento e documentos com erro |
+| Da empresa, para o Admin | Totais da empresa, o que entrou no mês e documentos com erro |
+
+Documento revogado ou substituído não aparece entre os que têm erro.
+
 ## Banco de dados
 
 A API usa um papel sem permissão para criar ou alterar tabelas, `gestia_app`. O script, as migrations e o seed usam outro, o dono das tabelas, que é sempre o mesmo nos três passos. Ele vai em `ConnectionStrings__Migracoes`.
@@ -120,13 +133,13 @@ Para criar uma migration depois de mudar o modelo:
 dotnet ef migrations add NomeDoEfeito --project src/Plataforma.Infrastructure --output-dir Banco/Migrations
 ```
 
-**3. Dados de demonstração**, opcionais. Empresas, equipes, documentos e pessoas fictícias, todas com a senha de `Seed__Senha`, e algumas perguntas já respondidas pelo assistente. O seed envia ao Storage um arquivo simples por documento. O "Manual de Assinatura Digital" fica na fila, e a API o indexa quando rodar:
+**3. Dados de demonstração**, opcionais. Empresas, equipes, documentos e pessoas fictícias, todas com a senha de `Seed__Senha`, algumas perguntas já respondidas pelo assistente, decisões e ações. O seed envia ao Storage um arquivo simples por documento. O "Manual de Assinatura Digital" fica na fila, e a API o indexa quando rodar:
 
 ```sh
 dotnet run --project src/Plataforma.Api -- seed
 ```
 
-O comando grava só o que falta, então pode rodar de novo. As datas são relativas ao dia da primeira execução. Ele se recusa a rodar em banco que tenha outras empresas.
+O comando grava só o que falta, então pode rodar de novo. As datas são relativas ao dia em que cada linha é gravada. Para que todas combinem, rode o seed em um banco vazio. Ele se recusa a rodar em banco que tenha outras empresas.
 
 O destino é o banco de `ConnectionStrings__Migracoes`. Se ele não estiver nesta máquina, o comando não grava nada, mostra o destino e pede que você o repita:
 

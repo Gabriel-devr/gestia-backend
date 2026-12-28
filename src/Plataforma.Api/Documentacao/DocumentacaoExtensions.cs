@@ -4,10 +4,13 @@ using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 using Plataforma.Api.Erros;
 using Plataforma.Application.Acesso;
+using Plataforma.Application.Acoes;
 using Plataforma.Application.Assistente;
+using Plataforma.Application.Decisoes;
 using Plataforma.Application.Documentos;
 using Plataforma.Application.Equipes;
 using Plataforma.Application.Usuarios;
+using Plataforma.Domain.Acoes;
 using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 
@@ -27,6 +30,8 @@ internal static class DocumentacaoExtensions
         [typeof(Membro)] = "MembroEquipe",
         [typeof(DocumentoDaEquipe)] = "Documento",
         [typeof(ConsultaDaEquipe)] = "Consulta",
+        [typeof(DecisaoDaEquipe)] = "Decisao",
+        [typeof(AcaoDaEquipe)] = "Acao",
     };
 
     /// <summary>
@@ -50,10 +55,15 @@ internal static class DocumentacaoExtensions
         nameof(MudarSituacao),
         nameof(MudarStatusDoDocumento),
         nameof(Perguntar),
+        nameof(ProporDecisao),
+        nameof(AprovarDecisao),
+        nameof(RejeitarDecisao),
+        nameof(CriarAcao),
+        nameof(MudarStatusDaAcao),
     ];
 
     /// <summary>
-    /// Ids e enums de entrada, com o tipo que têm de verdade. No código são texto, para um valor inválido
+    /// Ids, dias e enums de entrada, com o tipo que têm de verdade. No código são texto, para um valor inválido
     /// virar a mensagem do campo.
     /// </summary>
     private static readonly Dictionary<(Type Entrada, string Campo), Type> TiposDeEntrada = new()
@@ -63,6 +73,12 @@ internal static class DocumentacaoExtensions
         [(typeof(CadastrarMembro), "equipeId")] = typeof(Guid),
         [(typeof(CadastrarMembro), "papel")] = typeof(PapelEquipe),
         [(typeof(MudarStatusDoDocumento), "status")] = typeof(StatusEditavel),
+        [(typeof(ProporDecisao), "trechoIds")] = typeof(Guid),
+        [(typeof(ProporDecisao), "consultaOrigemId")] = typeof(Guid),
+        [(typeof(CriarAcao), "responsavelId")] = typeof(Guid),
+        [(typeof(CriarAcao), "prazo")] = typeof(DateOnly),
+        [(typeof(CriarAcao), "decisaoId")] = typeof(Guid),
+        [(typeof(MudarStatusDaAcao), "status")] = typeof(StatusAcao),
     };
 
     public static TBuilder ComErros<TBuilder>(this TBuilder rota, params int[] status)
@@ -76,6 +92,20 @@ internal static class DocumentacaoExtensions
 
         return rota;
     }
+
+    /// <summary>
+    /// Descreve um filtro do endereço com o tipo que ele tem de verdade. No código ele é texto, porque um
+    /// valor desconhecido devolve a lista vazia, e não um erro.
+    /// </summary>
+    public static RouteHandlerBuilder ComFiltro<T>(this RouteHandlerBuilder rota, string nome) =>
+        rota.AddOpenApiOperationTransformer((operacao, contexto, _) =>
+        {
+            var filtro = (OpenApiParameter)operacao.Parameters!.Single(p => p.Name == nome);
+            filtro.Schema = typeof(T).IsEnum
+                ? new OpenApiSchemaReference(typeof(T).Name, contexto.Document)
+                : new OpenApiSchema { Type = JsonSchemaType.String, Format = "uuid" };
+            return Task.CompletedTask;
+        });
 
     /// <summary>
     /// Descreve o formulário de envio de arquivo e dispensa o token antifalsificação: quem autentica o
@@ -172,14 +202,16 @@ internal static class DocumentacaoExtensions
             ];
         }
 
-        // O corpo é opcional só para a leitura: sem ele, a resposta aponta os campos que faltam.
+        // O corpo é opcional só para a leitura: sem ele, a resposta aponta os campos que faltam. Só o que
+        // não tem campo obrigatório pode mesmo faltar.
         if (operacao.RequestBody is OpenApiRequestBody corpo)
         {
-            corpo.Required = true;
             foreach (var formato in corpo.Content?.Values ?? [])
             {
                 formato.Schema = formato.Schema is { } esquema ? SemNulo(esquema) : null;
             }
+
+            corpo.Required = corpo.Content?.Values.Any(f => f.Schema?.Required is { Count: > 0 }) == true;
         }
 
         if (operacao.Responses?.TryGetValue("429", out var recusa) == true
@@ -219,7 +251,6 @@ internal static class DocumentacaoExtensions
                 Items = new OpenApiSchema { Type = JsonSchemaType.String },
             };
         }
-
         else if (tipo.IsAssignableTo(typeof(IEnumerable<string>)))
         {
             esquema.Items = new OpenApiSchema { Type = JsonSchemaType.String };
@@ -228,9 +259,10 @@ internal static class DocumentacaoExtensions
         if (contexto.JsonPropertyInfo is { } campo
             && TiposDeEntrada.TryGetValue((campo.DeclaringType, campo.Name), out var real))
         {
-            if (real == typeof(Guid))
+            if (!real.IsEnum)
             {
-                esquema.Format = "uuid";
+                var valor = esquema.Items as OpenApiSchema ?? esquema;
+                valor.Format = real == typeof(Guid) ? "uuid" : "date";
             }
             else
             {

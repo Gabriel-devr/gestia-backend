@@ -1,4 +1,5 @@
 using Npgsql;
+using Plataforma.Domain.Consultas;
 using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 using Plataforma.Tests.Apoio;
@@ -29,6 +30,20 @@ public sealed class RegrasDoBancoTests(BancoDeTeste banco) : IClassFixture<Banco
     [InlineData("Documento", "\"IndexadoEm\" = NULL", "CK_Documento_IndexadoEm")]
     [InlineData("Documento", "\"IndexarAPartirDe\" = now()", "CK_Documento_IndexarAPartirDe")]
     [InlineData("TrechoDocumento", "\"Pagina\" = 0", "CK_TrechoDocumento_Pagina")]
+    [InlineData("Decisao", "\"Status\" = 'Pendente'", "CK_Decisao_Status")]
+    [InlineData("Decisao", "\"Status\" = 'Aprovada', \"AvaliadaEm\" = now()", "CK_Decisao_AvaliadaPorId")]
+    [InlineData("Decisao", "\"AvaliadaEm\" = now()", "CK_Decisao_AvaliadaEm")]
+    [InlineData(
+        "Decisao",
+        "\"Status\" = 'Aprovada', \"AvaliadaEm\" = now(), \"AvaliadaPorId\" = \"PropostaPorId\"",
+        "CK_Decisao_PropostaPorId")]
+    [InlineData(
+        "Decisao",
+        "\"Status\" = 'Rejeitada', \"AvaliadaEm\" = now(), \"AvaliadaPorId\" = gen_random_uuid()",
+        "CK_Decisao_ComentarioAvaliacao")]
+    [InlineData("Acao", "\"Status\" = 'Parada'", "CK_Acao_Status")]
+    [InlineData("Acao", "\"Status\" = 'Concluida'", "CK_Acao_ConcluidaEm")]
+    [InlineData("Acao", "\"ConcluidaEm\" = now()", "CK_Acao_ConcluidaEm")]
     [InlineData("BlocoBusca", "\"OrdemFinal\" = 0", "CK_BlocoBusca_OrdemFinal")]
     public async Task Valor_fora_da_regra_e_recusado(
         string tabela, string mudanca, string regra)
@@ -75,6 +90,42 @@ public sealed class RegrasDoBancoTests(BancoDeTeste banco) : IClassFixture<Banco
             () => ExecutarAsync(
                 $"UPDATE \"{tabela}\" SET \"EquipeId\" = gen_random_uuid() WHERE {condicao}"),
             PostgresErrorCodes.ForeignKeyViolation, regra);
+    }
+
+    [Fact]
+    public async Task Decisao_e_acao_nao_usam_o_que_e_de_outra_equipe()
+    {
+        var empresa = Exemplos.Empresa();
+        var pessoa = Exemplos.Pessoa(empresa);
+        var (uma, outra) = (Exemplos.Equipe(empresa, "Uma"), Exemplos.Equipe(empresa, "Outra"));
+        var (documento, segundo) = (Exemplos.Documento(uma, pessoa), Exemplos.Documento(uma, pessoa));
+        var doOutro = Exemplos.Documento(outra, pessoa);
+        var trecho = new TrechoDocumento(documento, 1, 1, null, "Texto", false, Exemplos.Agora);
+        var alheio = new TrechoDocumento(doOutro, 1, 1, null, "Texto", false, Exemplos.Agora);
+        var pergunta = new Consulta(outra.Id, pessoa.Id, "Pergunta?", "Texto", [], Exemplos.Agora);
+        var decisao = Exemplos.Decisao(uma.Id, pessoa.Id, fontes: trecho);
+        var alheia = Exemplos.Decisao(outra.Id, pessoa.Id);
+        var acao = Exemplos.Acao(uma.Id, pessoa.Id, pessoa.Id, decisaoId: decisao.Id);
+        await banco.GravarAsync(empresa, pessoa, uma, outra);
+        await banco.GravarComEmpresaAsync(
+            empresa.Id, documento, segundo, doOutro, trecho, alheio, pergunta, decisao,
+            alheia, acao);
+
+        await RecusarAsync(
+            $"UPDATE \"FonteDecisao\" SET \"TrechoId\" = '{alheio.Id}' WHERE \"DecisaoId\" = '{decisao.Id}'",
+            "FK_FonteDecisao_TrechoDocumento_TrechoId_DocumentoId_EquipeId");
+        await RecusarAsync(
+            $"UPDATE \"FonteDecisao\" SET \"DocumentoId\" = '{segundo.Id}' WHERE \"DecisaoId\" = '{decisao.Id}'",
+            "FK_FonteDecisao_TrechoDocumento_TrechoId_DocumentoId_EquipeId");
+        await RecusarAsync(
+            $"UPDATE \"Decisao\" SET \"ConsultaOrigemId\" = '{pergunta.Id}' WHERE \"Id\" = '{decisao.Id}'",
+            "FK_Decisao_Consulta_ConsultaOrigemId_EquipeId");
+        await RecusarAsync(
+            $"UPDATE \"Acao\" SET \"DecisaoId\" = '{alheia.Id}' WHERE \"Id\" = '{acao.Id}'",
+            "FK_Acao_Decisao_DecisaoId_EquipeId");
+
+        Task RecusarAsync(string sql, string regra) => ErrosDoBanco.ConferirRecusaAsync(
+            () => ExecutarAsync(sql), PostgresErrorCodes.ForeignKeyViolation, regra);
     }
 
     [Fact]
@@ -125,6 +176,9 @@ public sealed class RegrasDoBancoTests(BancoDeTeste banco) : IClassFixture<Banco
             new TrechoDocumento(documento, 1, 1, null, "Texto", false, Exemplos.Agora),
             Exemplos.Bloco(documento),
             new PerguntaSugerida(documento, "Pergunta?", Exemplos.Agora));
+        var decisao = Exemplos.Decisao(equipe.Id, pessoa.Id);
+        var acao = Exemplos.Acao(equipe.Id, pessoa.Id, pessoa.Id);
+        await banco.GravarComEmpresaAsync(empresa.Id, decisao, acao);
 
         return tabela switch
         {
@@ -133,6 +187,8 @@ public sealed class RegrasDoBancoTests(BancoDeTeste banco) : IClassFixture<Banco
             "Usuario" => $"\"Id\" = '{pessoa.Id}'",
             "MembroEquipe" => $"\"EquipeId\" = '{equipe.Id}'",
             "Documento" => $"\"Id\" = '{documento.Id}'",
+            "Decisao" => $"\"Id\" = '{decisao.Id}'",
+            "Acao" => $"\"Id\" = '{acao.Id}'",
             "TrechoDocumento" or "BlocoBusca" or "PerguntaSugerida" =>
                 $"\"DocumentoId\" = '{documento.Id}'",
             _ => throw new ArgumentOutOfRangeException(nameof(tabela), tabela, null),

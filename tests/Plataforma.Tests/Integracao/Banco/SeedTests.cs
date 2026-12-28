@@ -71,13 +71,15 @@ public sealed class SeedTests(ServidorDeTeste servidor, BancoDeTeste comum)
         Assert.True(codigo == 0, saida);
         await using var escopo = banco.Abrir(Ids.Empresa.Aurora);
         var documentos = escopo.Banco.Documentos.IgnoreQueryFilters();
+        await escopo.Banco.Acoes.IgnoreQueryFilters().ExecuteDeleteAsync(Cancelamento);
+        await escopo.Banco.Decisoes.IgnoreQueryFilters().ExecuteDeleteAsync(Cancelamento);
         await escopo.Banco.Consultas.IgnoreQueryFilters().ExecuteDeleteAsync(Cancelamento);
         await documentos.ExecuteDeleteAsync(Cancelamento);
 
         (codigo, saida) = await SemearAsync(banco);
 
         Assert.True(codigo == 0, saida);
-        Assert.Contains("Linhas gravadas: 143", saida);
+        Assert.Contains("Linhas gravadas: 215", saida);
         Assert.DoesNotContain("faltam os vetores", saida);
         Assert.Contains("Os arquivos de demonstração não vão ser enviados", saida);
         // Só os da empresa: o do outro cliente fica de fora.

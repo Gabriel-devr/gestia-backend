@@ -5,7 +5,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Plataforma.Application.Comum;
+using Plataforma.Domain.Acoes;
 using Plataforma.Domain.Auditoria;
+using Plataforma.Domain.Decisoes;
 using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Organizacoes;
@@ -77,6 +79,8 @@ internal sealed class InterceptorDeAuditoria(
             Equipe e => (e.OrganizacaoId, e.Id),
             MembroEquipe m => ((Guid?)EmpresaDaEquipe(banco, m.EquipeId), m.EquipeId),
             Documento d => ((Guid?)EmpresaDaEquipe(banco, d.EquipeId), d.Id),
+            Decisao d => ((Guid?)EmpresaDaEquipe(banco, d.EquipeId), d.Id),
+            Acao a => ((Guid?)EmpresaDaEquipe(banco, a.EquipeId), a.Id),
             _ => throw new InvalidOperationException(
                 $"A auditoria não sabe de que empresa é {entrada.Metadata.ClrType.Name}."),
         };

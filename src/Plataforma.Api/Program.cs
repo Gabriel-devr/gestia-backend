@@ -42,6 +42,9 @@ api.MapUsuarios();
 api.MapEquipes();
 api.MapDocumentos();
 api.MapAssistente();
+api.MapDecisoes();
+api.MapAcoes();
+api.MapPaineis();
 
 if (app.Environment.IsDevelopment())
 {
