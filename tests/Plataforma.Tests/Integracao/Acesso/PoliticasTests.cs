@@ -11,6 +11,8 @@ public sealed class PoliticasTests(ApiComBanco api) : IClassFixture<ApiComBanco>
     [InlineData("SuperAdmin", true, false, false)]
     [InlineData("DaEmpresa", false, true, true)]
     [InlineData("AdminDaEmpresa", false, true, false)]
+    // Aqui, o Usuario não dirige equipe nenhuma.
+    [InlineData("DirecaoOuAdmin", false, true, false)]
     public async Task Cada_politica_deixa_passar_so_os_seus_papeis(
         string politica, bool superAdmin, bool admin, bool usuario)
     {

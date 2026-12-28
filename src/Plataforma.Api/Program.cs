@@ -36,7 +36,10 @@ var app = builder.Build();
 
 app.UsePipeline();
 app.MapHealthChecks("/health").AllowAnonymous();
-app.MapGroup("/api").MapAcesso();
+var api = app.MapGroup("/api");
+api.MapAcesso();
+api.MapUsuarios();
+api.MapEquipes();
 
 if (app.Environment.IsDevelopment())
 {

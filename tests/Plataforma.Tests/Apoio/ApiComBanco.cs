@@ -72,6 +72,23 @@ public sealed class ApiComBanco(ServidorDeTeste servidor) : IAsyncLifetime
         return pessoa;
     }
 
+    /// <summary>Empresa nova, só com o Admin.</summary>
+    public async Task<EmpresaDeTeste> CriarEmpresaAsync() =>
+        new(this, await CriarPessoaAsync(PapelSistema.Admin));
+
+    public static Usuario NovaPessoa(Guid empresa, string nome, bool ativa = true)
+    {
+        var pessoa = new Usuario(
+            empresa, nome, Exemplos.EmailNovo(), PapelSistema.Usuario, Exemplos.Agora);
+        pessoa.DefinirSenha(HashDaSenha);
+        if (!ativa)
+        {
+            pessoa.Desativar();
+        }
+
+        return pessoa;
+    }
+
     public Task<HttpResponseMessage> EntrarAsync(string email, string senha = Senha) =>
         PostarAsync("/api/auth/login", new { email, senha });
 
@@ -89,9 +106,12 @@ public sealed class ApiComBanco(ServidorDeTeste servidor) : IAsyncLifetime
         EnviarAsync(HttpMethod.Get, endereco, token: token);
 
     /// <summary>Muda o banco por fora da API, como faria outro processo.</summary>
-    public async Task MudarAsync(Func<IBanco, Task> mudar)
+    public Task MudarAsync(Func<IBanco, Task> mudar) => MudarComoAsync(empresa: null, mudar);
+
+    /// <summary>Igual a <see cref="MudarAsync"/>, no escopo de uma empresa.</summary>
+    public async Task MudarComoAsync(Guid? empresa, Func<IBanco, Task> mudar)
     {
-        await using var escopo = Banco.Abrir();
+        await using var escopo = Banco.Abrir(empresa);
         await mudar(escopo.Banco);
         await escopo.Banco.SaveChangesAsync(Cancelamento);
     }
@@ -100,7 +120,7 @@ public sealed class ApiComBanco(ServidorDeTeste servidor) : IAsyncLifetime
     public void Esquecer(params Guid[] ids) =>
         Api.Services.GetRequiredService<CacheDeSessoes>().Esquecer(ids);
 
-    private async Task<HttpResponseMessage> EnviarAsync(
+    public async Task<HttpResponseMessage> EnviarAsync(
         HttpMethod metodo,
         string endereco,
         object? corpo = null,

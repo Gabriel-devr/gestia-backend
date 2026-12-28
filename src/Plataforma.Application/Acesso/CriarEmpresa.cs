@@ -32,9 +32,7 @@ public sealed class CriarEmpresa(
             return Repeticoes.Cnpj;
         }
 
-        var email = Usuario.NormalizarEmail(dados.Admin!.Email);
-        if (await banco.Usuarios.IgnoreQueryFilters([Filtros.Organizacao])
-            .AnyAsync(u => u.EmailNormalizado == email, cancelamento))
+        if (await banco.EmailEmUsoAsync(dados.Admin!.Email, cancelamento))
         {
             return Repeticoes.Email;
         }

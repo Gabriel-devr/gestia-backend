@@ -2,7 +2,7 @@
 
 API da Gestia, um sistema para equipes guardarem documentos, consultarem o conteúdo deles por perguntas e registrarem decisões e ações. Feita em C# com ASP.NET Core; o front-end é uma aplicação Angular em outro repositório.
 
-A construção está no começo: por enquanto existem o acesso (entrada, cadastro da empresa, senha esquecida e sessão) e o modelo de empresas, pessoas e equipes.
+A construção está no começo: por enquanto existem o acesso (entrada, cadastro da empresa, senha esquecida e sessão) e o cadastro de pessoas e equipes.
 
 ## Requisitos
 
@@ -33,10 +33,12 @@ Toda rota exige um token de acesso, menos as de entrada, cadastro, senha e sess�
 | Situação | O que acontece |
 | --- | --- |
 | O token de acesso vence | `POST /api/auth/renovar` troca o cookie e devolve outro. Reusar um cookie já trocado encerra a sessão, com 30 segundos de tolerância para duas abas |
-| Senha redefinida ou saída | A sessão para de valer na hora |
+| Senha redefinida, conta desativada pelo Admin ou saída | A sessão para de valer na hora |
 | Conta desativada ou empresa suspensa direto no banco | A API pode levar até um minuto para recusar o token de acesso. A renovação é recusada na hora |
 
 **Senha esquecida.** Ainda não há envio de e-mail: o link aparece no log da API. Quem lê o log consegue trocar a senha da pessoa enquanto o link valer, por até uma hora. Por isso, restrinja o acesso ao log.
+
+**Papéis.** O Admin cuida da empresa inteira, e o Diretor, das equipes que dirige. O papel em cada equipe é lido do banco a cada pedido, então encerrar um vínculo tira o acesso na hora. Equipe de outra empresa responde 404, como se não existisse; da própria empresa, sem o papel exigido, 403.
 
 ## Banco de dados
 

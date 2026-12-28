@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Authorization;
+using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Usuarios;
 
 namespace Plataforma.Api.Seguranca;
 
 /// <summary>
-/// Quem passa em cada rota, pelo papel de sistema. Toda rota declara a sua política ou se diz pública.
+/// Quem passa em cada rota, pelo papel de sistema ou pelo papel na equipe. Toda rota declara a sua
+/// política ou se diz pública.
 /// </summary>
 public static class Politicas
 {
@@ -19,6 +21,23 @@ public static class Politicas
 
     public const string AdminDaEmpresa = nameof(AdminDaEmpresa);
 
+    /// <summary>O Admin, ou quem dirige ao menos uma equipe.</summary>
+    public const string DirecaoOuAdmin = nameof(DirecaoOuAdmin);
+
+    // As de baixo valem para a equipe do endereço, em rotas com {equipeId}. Equipe de outra empresa
+    // responde 404; da própria empresa, sem o papel exigido, 403.
+
+    public const string DiretorDaEquipe = nameof(DiretorDaEquipe);
+
+    /// <summary>Diretor ou Colaborador. O Admin não participa de equipe.</summary>
+    public const string MembroDaEquipe = nameof(MembroDaEquipe);
+
+    /// <summary>Diretor da equipe ou Admin.</summary>
+    public const string GestaoDaEquipe = nameof(GestaoDaEquipe);
+
+    /// <summary>Quem participa da equipe ou Admin.</summary>
+    public const string LeituraDaEquipe = nameof(LeituraDaEquipe);
+
     internal static void Configurar(AuthorizationOptions opcoes)
     {
         opcoes.AddPolicy(Logado, p => p.RequireAuthenticatedUser());
@@ -32,6 +51,14 @@ public static class Politicas
             .RequireAuthenticatedUser()
             .RequireClaim(Declaracoes.Organizacao)
             .RequireClaim(Declaracoes.Papel, nameof(PapelSistema.Admin)));
+        opcoes.AddPolicy(DirecaoOuAdmin, p => p
+            .RequireAuthenticatedUser()
+            .RequireClaim(Declaracoes.Organizacao)
+            .AddRequirements(new DirigirAlgumaEquipe()));
+        NaEquipe(DiretorDaEquipe, new(Admin: false, PapelEquipe.Diretor));
+        NaEquipe(MembroDaEquipe, new(Admin: false, PapelEquipe.Diretor, PapelEquipe.Colaborador));
+        NaEquipe(GestaoDaEquipe, new(Admin: true, PapelEquipe.Diretor));
+        NaEquipe(LeituraDaEquipe, new(Admin: true, PapelEquipe.Diretor, PapelEquipe.Colaborador));
 
         // Rota que esqueceu de declarar a política exige ao menos estar logado. O que não é rota, como
         // endereço inexistente ou método errado, passa e recebe o 404 ou o 405 dele, em vez de um 401.
@@ -40,5 +67,10 @@ public static class Politicas
                 c.User.Identity?.IsAuthenticated == true
                 || (c.Resource is HttpContext http && http.GetEndpoint() is not RouteEndpoint))
             .Build();
+
+        void NaEquipe(string nome, PapelNaEquipe papel) => opcoes.AddPolicy(nome, p => p
+            .RequireAuthenticatedUser()
+            .RequireClaim(Declaracoes.Organizacao)
+            .AddRequirements(papel));
     }
 }

@@ -46,8 +46,7 @@ public sealed class RedefinirSenha(
             }
 
             // Os outros links pedidos antes deixam de valer.
-            await tokens.Where(t => t.UsuarioId == id && t.UsadoEm == null)
-                .ExecuteUpdateAsync(s => s.SetProperty(t => t.UsadoEm, agora), cancelamento);
+            await tokens.EncerrarAbertosAsync(id, agora, cancelamento);
             var usuario = await banco.Usuarios.IgnoreQueryFilters([Filtros.Organizacao])
                 .SingleAsync(u => u.Id == id, cancelamento);
             usuario.DefinirSenha(hash);

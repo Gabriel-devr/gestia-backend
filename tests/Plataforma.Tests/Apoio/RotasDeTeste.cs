@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Plataforma.Api.Erros;
 using Plataforma.Application.Comum;
+using Plataforma.Application.Equipes;
 using PoliticasDaApi = Plataforma.Api.Seguranca.Politicas;
 
 namespace Plataforma.Tests.Apoio;
@@ -17,7 +18,16 @@ public sealed class RotasDeTeste : IStartupFilter
     public const string DetalheInterno = "detalhe interno que ninguém pode ver";
 
     private static readonly string[] Politicas =
-        [PoliticasDaApi.Logado, PoliticasDaApi.SuperAdmin, PoliticasDaApi.DaEmpresa, PoliticasDaApi.AdminDaEmpresa];
+    [
+        PoliticasDaApi.Logado, PoliticasDaApi.SuperAdmin, PoliticasDaApi.DaEmpresa,
+        PoliticasDaApi.AdminDaEmpresa, PoliticasDaApi.DirecaoOuAdmin,
+    ];
+
+    private static readonly string[] PoliticasDeEquipe =
+    [
+        PoliticasDaApi.DiretorDaEquipe, PoliticasDaApi.MembroDaEquipe,
+        PoliticasDaApi.GestaoDaEquipe, PoliticasDaApi.LeituraDaEquipe,
+    ];
 
     public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
     {
@@ -53,6 +63,15 @@ public sealed class RotasDeTeste : IStartupFilter
         foreach (var politica in Politicas)
         {
             protegidas.MapGet($"/politica/{politica}", () => "ok").RequireAuthorization(politica);
+        }
+
+        foreach (var politica in PoliticasDeEquipe)
+        {
+            protegidas.MapGet(
+                    $"/equipes/{{equipeId:guid}}/{politica}",
+                    (Guid equipeId, EquipeAtual equipe) =>
+                        new { equipe.Equipe.Id, Papel = equipe.Papel.ToString() })
+                .RequireAuthorization(politica);
         }
 
         protegidas.MapGet("/quem", (IUsuarioAtual usuario, IContextoOrganizacao contexto) => new

@@ -1,8 +1,12 @@
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 using Plataforma.Api.Erros;
 using Plataforma.Application.Acesso;
+using Plataforma.Application.Equipes;
+using Plataforma.Application.Usuarios;
+using Plataforma.Domain.Equipes;
 
 namespace Plataforma.Api.Documentacao;
 
@@ -17,6 +21,7 @@ internal static class DocumentacaoExtensions
     {
         [typeof(Problema)] = Erro,
         [typeof(UsuarioLogado)] = "Usuario",
+        [typeof(Membro)] = "MembroEquipe",
     };
 
     /// <summary>
@@ -32,7 +37,25 @@ internal static class DocumentacaoExtensions
         nameof(NovoAdmin),
         nameof(EsqueciSenha),
         nameof(RedefinirSenhaComToken),
+        nameof(CriarEquipe),
+        nameof(EditarEquipe),
+        nameof(AdicionarMembro),
+        nameof(CadastrarMembro),
+        nameof(TrocarSenha),
+        nameof(MudarSituacao),
     ];
+
+    /// <summary>
+    /// Ids e enums de entrada, com o tipo que têm de verdade. No código são texto, para um valor inválido
+    /// virar a mensagem do campo.
+    /// </summary>
+    private static readonly Dictionary<(Type Entrada, string Campo), Type> TiposDeEntrada = new()
+    {
+        [(typeof(AdicionarMembro), "usuarioId")] = typeof(Guid),
+        [(typeof(AdicionarMembro), "papel")] = typeof(PapelEquipe),
+        [(typeof(CadastrarMembro), "equipeId")] = typeof(Guid),
+        [(typeof(CadastrarMembro), "papel")] = typeof(PapelEquipe),
+    };
 
     public static TBuilder ComErros<TBuilder>(this TBuilder rota, params int[] status)
         where TBuilder : IEndpointConventionBuilder
@@ -116,9 +139,11 @@ internal static class DocumentacaoExtensions
     private static Task DescreverCampo(
         OpenApiSchema esquema, OpenApiSchemaTransformerContext contexto, CancellationToken cancelamento)
     {
-        // Os conversores de texto e de enum escondem o tipo de quem gera o documento.
+        // Os conversores de texto, de enum e de instante escondem o tipo de quem gera o documento.
         var tipo = contexto.JsonTypeInfo.Type;
-        if (tipo.IsEnum || (tipo == typeof(string) && esquema.Type is null))
+        if (tipo.IsEnum || (esquema.Type is null
+            && (tipo == typeof(string)
+                || (Nullable.GetUnderlyingType(tipo) ?? tipo) == typeof(DateTimeOffset))))
         {
             esquema.Type = contexto.JsonPropertyInfo?.IsGetNullable == true
                 ? JsonSchemaType.String | JsonSchemaType.Null
@@ -131,6 +156,19 @@ internal static class DocumentacaoExtensions
                 Type = JsonSchemaType.Array,
                 Items = new OpenApiSchema { Type = JsonSchemaType.String },
             };
+        }
+
+        if (contexto.JsonPropertyInfo is { } campo
+            && TiposDeEntrada.TryGetValue((campo.DeclaringType, campo.Name), out var real))
+        {
+            if (real == typeof(Guid))
+            {
+                esquema.Format = "uuid";
+            }
+            else
+            {
+                esquema.Enum = [.. Enum.GetNames(real).Select(nome => (JsonNode)nome)];
+            }
         }
 
         return Task.CompletedTask;

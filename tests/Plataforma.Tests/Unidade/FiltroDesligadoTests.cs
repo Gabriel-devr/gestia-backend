@@ -23,8 +23,8 @@ public sealed class FiltroDesligadoTests
             [
                 // Quem é o dono da plataforma não tem empresa.
                 ("Plataforma.Application/Acesso/ConsultarUsuarioAtual.cs", 1),
-                // Unicidade de CNPJ e de e-mail, que vale para a plataforma inteira.
-                ("Plataforma.Application/Acesso/CriarEmpresa.cs", 2),
+                // Unicidade de CNPJ, que vale para a plataforma inteira.
+                ("Plataforma.Application/Acesso/CriarEmpresa.cs", 1),
                 // Antes de haver sessão.
                 ("Plataforma.Application/Acesso/Entrar.cs", 1),
                 ("Plataforma.Application/Acesso/PedirNovaSenha.cs", 1),
@@ -34,6 +34,8 @@ public sealed class FiltroDesligadoTests
                 ("Plataforma.Application/Acesso/Sessoes.cs", 1),
                 // A conferência que decide se há sessão.
                 ("Plataforma.Application/Acesso/SituacaoDaSessao.cs", 1),
+                // Unicidade de e-mail, que também vale para a plataforma inteira.
+                ("Plataforma.Application/Banco/Repeticoes.cs", 1),
                 // Dados de demonstração de várias empresas.
                 ("Plataforma.Infrastructure/Seed/Semeador.cs", 2),
             ],
