@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build e testes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.6-pg17
+        env:
+          # Vale só para este contêiner, que é descartado no fim da execução.
+          POSTGRES_PASSWORD: descartavel
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restaura
+        run: dotnet restore
+
+      - name: Compila
+        run: dotnet build --no-restore --configuration Release
+
+      - name: Testa
+        run: dotnet test --no-build --configuration Release
+        env:
+          ConnectionStrings__Testes: Host=127.0.0.1;Port=5432;Database=postgres;Username=postgres;Password=descartavel
