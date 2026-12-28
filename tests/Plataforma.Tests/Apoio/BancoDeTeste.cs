@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Plataforma.Application.Comum;
+using Plataforma.Domain.Usuarios;
 using Plataforma.Infrastructure;
 using Plataforma.Infrastructure.Banco;
 
@@ -104,6 +105,34 @@ public sealed class BancoDeTeste(ServidorDeTeste servidor) : IAsyncLifetime
         }
     }
 
+    /// <summary>
+    /// Espera haver tantas conexões paradas por causa da informada, contando quem está na fila atrás de
+    /// outra parada.
+    /// </summary>
+    public async Task EsperarParadosPorAsync(int processo, int quantos)
+    {
+        await using var conexao = await ConectarAsync(comoDono: true);
+        await using var comando = new NpgsqlCommand(
+            """
+            WITH RECURSIVE parados(pid) AS (
+              SELECT $1::int
+              UNION
+              SELECT a.pid FROM pg_stat_activity a
+              JOIN parados p ON p.pid = ANY(pg_blocking_pids(a.pid)))
+            SELECT count(*) - 1 >= $2 FROM parados
+            """,
+            conexao);
+        comando.Parameters.Add(new() { Value = processo });
+        comando.Parameters.Add(new() { Value = (long)quantos });
+        using var prazo = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken);
+        prazo.CancelAfter(TimeSpan.FromSeconds(10));
+        while (!(bool)(await comando.ExecuteScalarAsync(prazo.Token))!)
+        {
+            await Task.Delay(10, prazo.Token);
+        }
+    }
+
     public sealed class Escopo(AsyncServiceScope escopo) : IAsyncDisposable
     {
         public PlataformaDbContext Banco { get; } =
@@ -122,5 +151,9 @@ public sealed class BancoDeTeste(ServidorDeTeste servidor) : IAsyncLifetime
     private sealed class UsuarioDeTeste : IUsuarioAtual
     {
         public Guid? Id { get; set; }
+
+        public PapelSistema? Papel => null;
+
+        public Guid? OrganizacaoId => null;
     }
 }

@@ -87,10 +87,12 @@ public sealed class ErrosTests(ApiDeTeste api) : IClassFixture<ApiDeTeste>
         await resposta.ConferirJsonAsync("""{ "nome": null }""");
     }
 
-    [Fact]
-    public async Task Sem_credencial_da_401()
+    [Theory]
+    [InlineData("/api/teste/logado")]
+    [InlineData("/api/teste/sem-politica")]
+    public async Task Sem_credencial_da_401(string endereco)
     {
-        var resposta = await _cliente.GetAsync("/api/teste/logado", Cancelamento);
+        var resposta = await _cliente.GetAsync(endereco, Cancelamento);
 
         await resposta.ConferirProblemaAsync(HttpStatusCode.Unauthorized, """
             {

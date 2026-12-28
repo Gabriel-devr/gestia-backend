@@ -13,15 +13,17 @@ public sealed class LogEmMemoria : ILoggerProvider
     /// <summary>
     /// Espera a linha aparecer: a API a grava depois de responder, e o teste pode chegar antes.
     /// </summary>
-    public async Task<string> EsperarAsync(string comeco)
+    public async Task<string> EsperarAsync(string comeco, int pular = 0)
     {
         using var prazo = CancellationTokenSource.CreateLinkedTokenSource(
             TestContext.Current.CancellationToken);
         prazo.CancelAfter(TimeSpan.FromSeconds(10));
         while (true)
         {
-            var linha = _linhas.FirstOrDefault(
-                l => l.StartsWith(comeco, StringComparison.Ordinal));
+            var linha = _linhas
+                .Where(l => l.StartsWith(comeco, StringComparison.Ordinal))
+                .Skip(pular)
+                .FirstOrDefault();
             if (linha is not null)
             {
                 return linha;
@@ -46,6 +48,8 @@ public sealed class LogEmMemoria : ILoggerProvider
         public void Log<TState>(
             LogLevel logLevel, EventId eventId, TState state, Exception? exception,
             Func<TState, Exception?, string> formatter) =>
-            linhas.Enqueue(formatter(state, exception));
+            linhas.Enqueue(exception is null
+                ? formatter(state, null)
+                : $"{formatter(state, exception)}\n{exception}");
     }
 }

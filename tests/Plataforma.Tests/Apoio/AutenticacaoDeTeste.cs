@@ -12,8 +12,8 @@ public sealed class AutenticacaoDeTeste(
     : AuthenticationHandler<AuthenticationSchemeOptions>(opcoes, log, encoder)
 {
     public const string Esquema = "Teste";
-    public const string UsuarioId = "usuario-de-teste";
-    public const string EmpresaId = "empresa-de-teste";
+    public const string UsuarioId = "00000000-0000-4000-8000-0000000000a1";
+    public const string EmpresaId = "00000000-0000-4000-8000-0000000000a2";
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
