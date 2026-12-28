@@ -1,12 +1,15 @@
-using System.Globalization;
+using System.Text;
 using System.Text.Json.Serialization;
-using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Cors.Infrastructure;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
 using Plataforma.Api.Configuracao;
+using Plataforma.Api.Documentacao;
+using Plataforma.Api.Seguranca;
+using Plataforma.Application.Acesso;
+using Plataforma.Application.Comum;
 
 namespace Plataforma.Api;
 
@@ -35,7 +38,10 @@ public static class InjecaoDeDependencia
 
         services.ConfigureHttpJsonOptions(o =>
         {
+            // O padrão da web também aceita número entre aspas, e a documentação passaria a dizer isso.
+            o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
             o.SerializerOptions.Converters.Add(new InstanteUtcConverter());
+            o.SerializerOptions.Converters.Add(new TextoConverter());
             o.SerializerOptions.Converters.Add(
                 new JsonStringEnumConverter(allowIntegerValues: false));
         });
@@ -50,28 +56,33 @@ public static class InjecaoDeDependencia
                 .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
                 .WithHeaders(HeaderNames.Authorization, HeaderNames.ContentType)));
 
-        services.AddAuthentication();
-        services.AddAuthorization();
-        services.AddRateLimiter(o =>
-        {
-            o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            o.OnRejected = InformarEspera;
-        });
+        services.AddOptions<OpcoesJwt>()
+            .Bind(config.GetSection("Jwt"))
+            .Validate(
+                o => Encoding.UTF8.GetByteCount(o.Chave) >= OpcoesJwt.BytesDaChave,
+                $"Jwt__Chave é obrigatória e precisa ter ao menos {OpcoesJwt.BytesDaChave} bytes.")
+            .Validate(o => !string.IsNullOrWhiteSpace(o.Emissor), "Jwt__Emissor é obrigatória.")
+            .Validate(
+                o => o.ExpiracaoMinutos is >= 1 and <= 480,
+                "Jwt__ExpiracaoMinutos aceita de 1 a 480.")
+            .ValidateOnStart();
+        services.AddSingleton<IConfigureOptions<JwtBearerOptions>, ConfiguracaoDoJwt>();
+        services.AddSingleton<IEmissorDeToken, EmissorDeToken>();
+        services.AddScoped<UsuarioDoPedido>();
+        services.AddScoped<IUsuarioAtual>(sp => sp.GetRequiredService<UsuarioDoPedido>());
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+        services.AddAuthorization(Politicas.Configurar);
 
-        services.AddOpenApi();
+        services.AddOptions<OpcoesLimites>()
+            .Bind(config.GetSection("Limites"))
+            .Validate(o => o.Validas, "As variáveis Limites__ aceitam só números maiores que zero.")
+            .ValidateOnStart();
+        services.AddSingleton<LimitePorEmail>();
+        services.AddRateLimiter(Limites.Configurar);
+
+        services.AddDocumentacao();
         services.AddHealthChecks();
 
         return services;
-    }
-
-    private static ValueTask InformarEspera(OnRejectedContext recusa, CancellationToken _)
-    {
-        if (recusa.Lease.TryGetMetadata(MetadataName.RetryAfter, out var espera))
-        {
-            recusa.HttpContext.Response.Headers.RetryAfter =
-                Math.Ceiling(espera.TotalSeconds).ToString(CultureInfo.InvariantCulture);
-        }
-
-        return ValueTask.CompletedTask;
     }
 }

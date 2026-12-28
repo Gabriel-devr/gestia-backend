@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Diagnostics;
+using Plataforma.Api.Seguranca;
 
 namespace Plataforma.Api.Pipeline;
 
@@ -24,8 +25,8 @@ public sealed partial class RegistroDePedidos(
                 Rota(contexto),
                 contexto.Response.StatusCode,
                 Stopwatch.GetElapsedTime(inicio).TotalMilliseconds,
-                contexto.User.FindFirst("sub")?.Value,
-                contexto.User.FindFirst("org")?.Value,
+                contexto.User.FindFirst(Declaracoes.Usuario)?.Value,
+                contexto.User.FindFirst(Declaracoes.Organizacao)?.Value,
                 IdDoRastro(contexto));
         }
     }

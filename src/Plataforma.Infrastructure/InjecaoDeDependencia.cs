@@ -3,8 +3,10 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using Plataforma.Application.Acesso;
 using Plataforma.Application.Banco;
 using Plataforma.Application.Comum;
+using Plataforma.Infrastructure.Acesso;
 using Plataforma.Infrastructure.Auditoria;
 using Plataforma.Infrastructure.Banco;
 using Plataforma.Infrastructure.Tempo;
@@ -38,6 +40,27 @@ public static class InjecaoDeDependencia
             .UsarPostgres(sp.GetRequiredService<IOptions<OpcoesBanco>>().Value.Default)
             .AddInterceptors(sp.GetRequiredService<InterceptorDeAuditoria>()));
         services.AddScoped<IBanco>(sp => sp.GetRequiredService<PlataformaDbContext>());
+
+        services.AddOptions<OpcoesSessao>()
+            .Bind(config.GetSection("Sessao"))
+            .Validate(
+                o => o.DiasRenovacao is >= 1 and <= 30,
+                "Sessao__DiasRenovacao aceita de 1 a 30.")
+            .ValidateOnStart();
+        services.AddOptions<OpcoesFront>()
+            .Bind(config.GetSection("Front"))
+            .Validate(o => o.Valida, "Front__Url é obrigatória e precisa ser um endereço http ou https.")
+            .ValidateOnStart();
+        services.AddOptions<OpcoesEmail>()
+            .Bind(config.GetSection("Email"))
+            .Validate(
+                o => string.IsNullOrWhiteSpace(o.Remetente),
+                "Email__Remetente precisa ficar vazia: ainda não há envio de e-mail, e o link de nova "
+                    + "senha vai para o log.")
+            .ValidateOnStart();
+        services.AddSingleton<ISenhas, Senhas>();
+        services.AddSingleton<IEnviadorEmail, EmailNoLog>();
+        services.AddHostedService<EnvioDeNovaSenha>();
 
         return services;
     }

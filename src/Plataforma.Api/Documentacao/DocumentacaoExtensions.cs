@@ -1,0 +1,168 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.OpenApi;
+using Microsoft.OpenApi;
+using Plataforma.Api.Erros;
+using Plataforma.Application.Acesso;
+
+namespace Plataforma.Api.Documentacao;
+
+/// <summary>Deixa o documento gerado igual ao que a API faz de verdade.</summary>
+internal static class DocumentacaoExtensions
+{
+    private const string Esquema = "bearer";
+    private const string Erro = "ProblemDetails";
+
+    /// <summary>Tipos que na documentação têm outro nome, o mesmo que o site usa.</summary>
+    private static readonly Dictionary<Type, string> Nomes = new()
+    {
+        [typeof(Problema)] = Erro,
+        [typeof(UsuarioLogado)] = "Usuario",
+    };
+
+    /// <summary>
+    /// Esquemas sem campo nulo no JSON. Os de entrada são anuláveis no código para a falta deles virar a
+    /// mensagem do campo, mas para quem chama são obrigatórios. No erro, o que é nulo não é escrito.
+    /// </summary>
+    private static readonly HashSet<string> SemNulos =
+    [
+        Erro,
+        nameof(Credenciais),
+        nameof(CadastrarEmpresa),
+        nameof(NovaEmpresa),
+        nameof(NovoAdmin),
+        nameof(EsqueciSenha),
+        nameof(RedefinirSenhaComToken),
+    ];
+
+    public static TBuilder ComErros<TBuilder>(this TBuilder rota, params int[] status)
+        where TBuilder : IEndpointConventionBuilder
+    {
+        foreach (var codigo in status)
+        {
+            rota.WithMetadata(new ProducesResponseTypeMetadata(
+                codigo, typeof(Problema), [Problemas.TipoDeConteudo]));
+        }
+
+        return rota;
+    }
+
+    public static IServiceCollection AddDocumentacao(this IServiceCollection services) =>
+        services.AddOpenApi(o =>
+        {
+            o.CreateSchemaReferenceId = tipo => Nomes.TryGetValue(tipo.Type, out var nome)
+                ? nome
+                : OpenApiOptions.CreateDefaultSchemaReferenceId(tipo);
+            o.AddDocumentTransformer((documento, _, _) =>
+            {
+                documento.Info.Title = "API da Gestia";
+                documento.Components ??= new OpenApiComponents();
+                documento.Components.SecuritySchemes ??=
+                    new Dictionary<string, IOpenApiSecurityScheme>();
+                documento.Components.SecuritySchemes[Esquema] = new OpenApiSecurityScheme
+                {
+                    Type = SecuritySchemeType.Http,
+                    Scheme = Esquema,
+                    BearerFormat = "JWT",
+                };
+                TirarNulos(documento);
+                return Task.CompletedTask;
+            });
+            o.AddOperationTransformer(DescreverOperacao);
+            o.AddSchemaTransformer(DescreverCampo);
+        });
+
+    private static Task DescreverOperacao(
+        OpenApiOperation operacao,
+        OpenApiOperationTransformerContext contexto,
+        CancellationToken cancelamento)
+    {
+        if (!contexto.Description.ActionDescriptor.EndpointMetadata.OfType<IAllowAnonymous>().Any())
+        {
+            operacao.Security =
+            [
+                new OpenApiSecurityRequirement
+                {
+                    [new OpenApiSecuritySchemeReference(Esquema, contexto.Document)] = [],
+                },
+            ];
+        }
+
+        // O corpo é opcional só para a leitura: sem ele, a resposta aponta os campos que faltam.
+        if (operacao.RequestBody is OpenApiRequestBody corpo)
+        {
+            corpo.Required = true;
+            foreach (var formato in corpo.Content?.Values ?? [])
+            {
+                formato.Schema = formato.Schema is { } esquema ? SemNulo(esquema) : null;
+            }
+        }
+
+        if (operacao.Responses?.TryGetValue("429", out var recusa) == true
+            && recusa is OpenApiResponse resposta)
+        {
+            resposta.Headers = new Dictionary<string, IOpenApiHeader>
+            {
+                ["Retry-After"] = new OpenApiHeader
+                {
+                    Description = "Segundos até poder tentar de novo",
+                    Schema = new OpenApiSchema { Type = JsonSchemaType.Integer },
+                },
+            };
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private static Task DescreverCampo(
+        OpenApiSchema esquema, OpenApiSchemaTransformerContext contexto, CancellationToken cancelamento)
+    {
+        // Os conversores de texto e de enum escondem o tipo de quem gera o documento.
+        var tipo = contexto.JsonTypeInfo.Type;
+        if (tipo.IsEnum || (tipo == typeof(string) && esquema.Type is null))
+        {
+            esquema.Type = contexto.JsonPropertyInfo?.IsGetNullable == true
+                ? JsonSchemaType.String | JsonSchemaType.Null
+                : JsonSchemaType.String;
+        }
+        else if (tipo == typeof(IReadOnlyDictionary<string, string[]>))
+        {
+            esquema.AdditionalProperties = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Array,
+                Items = new OpenApiSchema { Type = JsonSchemaType.String },
+            };
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private static void TirarNulos(OpenApiDocument documento)
+    {
+        var esquemas = documento.Components?.Schemas ?? new Dictionary<string, IOpenApiSchema>();
+        foreach (var campos in esquemas
+            .Where(e => SemNulos.Contains(e.Key))
+            .Select(e => e.Value.Properties)
+            .OfType<IDictionary<string, IOpenApiSchema>>())
+        {
+            foreach (var (nome, campo) in campos.ToList())
+            {
+                campos[nome] = SemNulo(campo);
+            }
+        }
+    }
+
+    private static IOpenApiSchema SemNulo(IOpenApiSchema esquema)
+    {
+        if (esquema is OpenApiSchema { OneOf: { } opcoes })
+        {
+            return opcoes.OfType<OpenApiSchemaReference>().Single();
+        }
+
+        if (esquema is OpenApiSchema simples)
+        {
+            simples.Type &= ~JsonSchemaType.Null;
+        }
+
+        return esquema;
+    }
+}

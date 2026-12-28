@@ -2,7 +2,10 @@
   <ItemGroup>
     <ProjectReference Include="../Plataforma.Application/Plataforma.Application.csproj" />
     <ProjectReference Include="../Plataforma.Infrastructure/Plataforma.Infrastructure.csproj" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <!-- O JwtBearer traz a 10.0.2, que tem falha conhecida (CVE-2026-128145). -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />
   </ItemGroup>
 </Project>

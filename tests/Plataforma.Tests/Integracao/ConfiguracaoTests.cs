@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Plataforma.Api;
+using Plataforma.Application;
 using Plataforma.Infrastructure;
 using Plataforma.Infrastructure.Configuracao;
 using Plataforma.Tests.Apoio;
@@ -16,6 +17,14 @@ public sealed class ConfiguracaoTests
     [InlineData("Testes", "Cors:Origens", "https://site.exemplo/", "Cors__Origens")]
     [InlineData("Testes", "ConnectionStrings:Default", " ", "ConnectionStrings__Default")]
     [InlineData("Testes", "Fuso", "Marte/Olimpo", "Fuso")]
+    [InlineData("Testes", "Jwt:Chave", "", "Jwt__Chave")]
+    [InlineData("Testes", "Jwt:Chave", "31 bytes nao chegam ao tamanho.", "Jwt__Chave")]
+    [InlineData("Testes", "Jwt:Emissor", " ", "Jwt__Emissor")]
+    [InlineData("Testes", "Jwt:ExpiracaoMinutos", "0", "Jwt__ExpiracaoMinutos")]
+    [InlineData("Testes", "Sessao:DiasRenovacao", "0", "Sessao__DiasRenovacao")]
+    [InlineData("Testes", "Front:Url", "gestia.exemplo", "Front__Url")]
+    [InlineData("Testes", "Email:Remetente", "gestia@exemplo.com", "Email__Remetente")]
+    [InlineData("Testes", "Limites:Login", "0", "Limites__")]
     [InlineData("Production", "Proxy:Segredo", " ", "Proxy__Segredo")]
     public async Task Valor_invalido_impede_a_inicializacao_e_diz_a_variavel(
         string ambiente, string chave, string valor, string variavel)
@@ -25,11 +34,8 @@ public sealed class ConfiguracaoTests
         var builder = WebApplication.CreateBuilder(
             new WebApplicationOptions { EnvironmentName = ambiente });
         builder.Configuration.AddInMemoryCollection(
-            new Dictionary<string, string?>
-            {
-                ["ConnectionStrings:Default"] = ApiDeTeste.ConexaoFalsa,
-                [chave] = valor,
-            });
+            new Dictionary<string, string?>(ApiDeTeste.ConfiguracaoMinima) { [chave] = valor });
+        builder.Services.AddApplication();
         builder.Services.AddInfrastructure(builder.Configuration);
         builder.Services.AddApi(builder.Configuration);
         await using var app = builder.Build();

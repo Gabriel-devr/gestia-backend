@@ -34,5 +34,5 @@ public static class Exemplos
 
     public static string HashNovo() => RandomNumberGenerator.GetHexString(64, lowercase: true);
 
-    private static string EmailNovo() => $"{Guid.NewGuid():N}@exemplo.com";
+    public static string EmailNovo() => $"{Guid.NewGuid():N}@exemplo.com";
 }

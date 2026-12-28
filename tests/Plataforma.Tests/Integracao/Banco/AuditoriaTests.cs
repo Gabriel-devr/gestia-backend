@@ -100,7 +100,7 @@ public sealed class AuditoriaTests(BancoDeTeste banco) : IClassFixture<BancoDeTe
         {
             var nova = Exemplos.Equipe(empresa, "ocupado");
             escopo.Banco.Add(nova);
-            await Assert.ThrowsAsync<DbUpdateException>(
+            await Assert.ThrowsAnyAsync<DbUpdateException>(
                 () => escopo.Banco.SaveChangesAsync(Cancelamento));
             Assert.DoesNotContain(await LerAsync(empresa), r => r.EntidadeId == nova.Id);
 

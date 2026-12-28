@@ -2,7 +2,7 @@
 
 API da Gestia, um sistema para equipes guardarem documentos, consultarem o conteúdo deles por perguntas e registrarem decisões e ações. Feita em C# com ASP.NET Core; o front-end é uma aplicação Angular em outro repositório.
 
-A construção está no começo: por enquanto existem a base do serviço e o modelo de empresas, pessoas e equipes, sem rotas de negócio.
+A construção está no começo: por enquanto existem o acesso (entrada, cadastro da empresa, senha esquecida e sessão) e o modelo de empresas, pessoas e equipes.
 
 ## Requisitos
 
@@ -13,9 +13,11 @@ A construção está no começo: por enquanto existem a base do serviço e o mod
 
 ```sh
 cp .env.example .env
-# Preencha ConnectionStrings__Default no .env
+# Preencha ConnectionStrings__Default e Jwt__Chave no .env
 dotnet run --project src/Plataforma.Api
 ```
+
+A chave dos tokens é qualquer texto aleatório de 32 bytes ou mais. Para gerar uma: `openssl rand -base64 48`.
 
 A API responde em `http://localhost:5000`:
 
@@ -23,6 +25,18 @@ A API responde em `http://localhost:5000`:
 | --- | --- |
 | `/health` | Diz se o processo está de pé |
 | `/swagger` | Documentação das rotas, só em desenvolvimento |
+
+## Acesso
+
+Toda rota exige um token de acesso, menos as de entrada, cadastro, senha e sessão, e o `/health`. O login e o cadastro devolvem o token de acesso no corpo, para o cabeçalho `Authorization: Bearer`, e gravam o de renovação em um cookie que o JavaScript não lê.
+
+| Situação | O que acontece |
+| --- | --- |
+| O token de acesso vence | `POST /api/auth/renovar` troca o cookie e devolve outro. Reusar um cookie já trocado encerra a sessão, com 30 segundos de tolerância para duas abas |
+| Senha redefinida ou saída | A sessão para de valer na hora |
+| Conta desativada ou empresa suspensa direto no banco | A API pode levar até um minuto para recusar o token de acesso. A renovação é recusada na hora |
+
+**Senha esquecida.** Ainda não há envio de e-mail: o link aparece no log da API. Quem lê o log consegue trocar a senha da pessoa enquanto o link valer, por até uma hora. Por isso, restrinja o acesso ao log.
 
 ## Banco de dados
 
@@ -92,7 +106,7 @@ ConnectionStrings__Testes='Host=127.0.0.1;Port=5432;Database=postgres;Username=p
 
 As variáveis estão descritas em [.env.example](.env.example). Em desenvolvimento, a API lê o arquivo `.env` da raiz, que não vai para o git. Uma variável definida no ambiente vale mais que a do arquivo. Em produção, o `.env` não é lido.
 
-Um valor inválido impede a API de subir, e a mensagem diz qual variável corrigir.
+Um valor inválido impede a API de subir, e a mensagem diz qual variável corrigir. São obrigatórias `ConnectionStrings__Default`, `Jwt__Chave` e `Front__Url`; em produção, também `Proxy__Segredo`.
 
 ## Estrutura
 

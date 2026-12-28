@@ -25,5 +25,18 @@ public interface IBanco
     /// <summary>Para abrir transações.</summary>
     DatabaseFacade Database { get; }
 
+    /// <exception cref="RegistroRepetidoException">Um índice único recusou a gravação.</exception>
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Trava a conta até o fim da transação aberta. Quem encerra sessões pede a trava exclusiva, e quem
+    /// abre ou renova, a compartilhada: assim, nenhuma sessão nasce no meio de um encerramento.
+    /// </summary>
+    Task TravarUsuarioAsync(Guid usuarioId, TravaDeUsuario trava, CancellationToken cancelamento);
+}
+
+public enum TravaDeUsuario
+{
+    Compartilhada,
+    Exclusiva,
 }
