@@ -2,7 +2,7 @@
 
 API da Gestia, um sistema para equipes guardarem documentos, consultarem o conteúdo deles por perguntas e registrarem decisões e ações. Feita em C# com ASP.NET Core; o front-end é uma aplicação Angular em outro repositório.
 
-A construção está no começo: por enquanto existem o acesso (entrada, cadastro da empresa, senha esquecida e sessão) e o cadastro de pessoas e equipes.
+A construção está no começo: por enquanto existem o acesso (entrada, cadastro da empresa, senha esquecida e sessão), o cadastro de pessoas e equipes e o envio de documentos, que ainda não são indexados.
 
 ## Requisitos
 
@@ -13,7 +13,7 @@ A construção está no começo: por enquanto existem o acesso (entrada, cadastr
 
 ```sh
 cp .env.example .env
-# Preencha ConnectionStrings__Default e Jwt__Chave no .env
+# Preencha ConnectionStrings__Default, Jwt__Chave e as três Supabase__ no .env
 dotnet run --project src/Plataforma.Api
 ```
 
@@ -39,6 +39,19 @@ Toda rota exige um token de acesso, menos as de entrada, cadastro, senha e sess�
 **Senha esquecida.** Ainda não há envio de e-mail: o link aparece no log da API. Quem lê o log consegue trocar a senha da pessoa enquanto o link valer, por até uma hora. Por isso, restrinja o acesso ao log.
 
 **Papéis.** O Admin cuida da empresa inteira, e o Diretor, das equipes que dirige. O papel em cada equipe é lido do banco a cada pedido, então encerrar um vínculo tira o acesso na hora. Equipe de outra empresa responde 404, como se não existisse; da própria empresa, sem o papel exigido, 403.
+
+## Documentos
+
+O Admin e o Diretor enviam arquivos PDF ou DOCX de até 20 MB, e quem participa da equipe os lê. Os arquivos ficam em um bucket **privado** do Supabase Storage, que precisa existir antes: a API não o cria. Quem abre um documento recebe um link que vale por 5 minutos. Qualquer pessoa com o link abre o arquivo enquanto ele valer.
+
+A chave em `Supabase__ServiceKey` dá acesso a todos os arquivos do projeto e só existe no servidor.
+
+Se a gravação do documento falhar ou o envio for cancelado, o arquivo já guardado é apagado. Quando isso não dá certo, o log traz o caminho, para apagar o arquivo à mão:
+
+| Linha no log | O que houve |
+| --- | --- |
+| "Arquivo sem documento ficou no armazenamento" | A exclusão falhou |
+| "Arquivo sem documento pode aparecer no armazenamento" | O envio foi interrompido sem resposta, e o serviço ainda pode terminá-lo |
 
 ## Banco de dados
 
@@ -72,7 +85,7 @@ Para criar uma migration depois de mudar o modelo:
 dotnet ef migrations add NomeDoEfeito --project src/Plataforma.Infrastructure --output-dir Banco/Migrations
 ```
 
-**3. Dados de demonstração**, opcionais. Empresas, pessoas e equipes fictícias, todas com a senha de `Seed__Senha`:
+**3. Dados de demonstração**, opcionais. Empresas, equipes, documentos e pessoas fictícias, todas com a senha de `Seed__Senha`. Dos documentos entra só o cadastro: o arquivo não existe, então não há o que abrir:
 
 ```sh
 dotnet run --project src/Plataforma.Api -- seed
@@ -108,7 +121,7 @@ ConnectionStrings__Testes='Host=127.0.0.1;Port=5432;Database=postgres;Username=p
 
 As variáveis estão descritas em [.env.example](.env.example). Em desenvolvimento, a API lê o arquivo `.env` da raiz, que não vai para o git. Uma variável definida no ambiente vale mais que a do arquivo. Em produção, o `.env` não é lido.
 
-Um valor inválido impede a API de subir, e a mensagem diz qual variável corrigir. São obrigatórias `ConnectionStrings__Default`, `Jwt__Chave` e `Front__Url`; em produção, também `Proxy__Segredo`.
+Um valor inválido impede a API de subir, e a mensagem diz qual variável corrigir. São obrigatórias `ConnectionStrings__Default`, `Jwt__Chave`, `Front__Url`, `Supabase__Url`, `Supabase__ServiceKey` e `Supabase__Bucket`; em produção, também `Proxy__Segredo`.
 
 ## Estrutura
 
