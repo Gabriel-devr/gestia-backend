@@ -10,6 +10,9 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="../../infra/papeis.sql" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../../src/Plataforma.Api/Plataforma.Api.csproj" />
   </ItemGroup>
 </Project>

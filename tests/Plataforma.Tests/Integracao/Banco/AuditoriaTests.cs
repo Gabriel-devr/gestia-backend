@@ -1,0 +1,140 @@
+using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using Plataforma.Domain.Auditoria;
+using Plataforma.Domain.Equipes;
+using Plataforma.Domain.Organizacoes;
+using Plataforma.Tests.Apoio;
+
+namespace Plataforma.Tests.Integracao.Banco;
+
+public sealed class AuditoriaTests(BancoDeTeste banco) : IClassFixture<BancoDeTeste>
+{
+    private static CancellationToken Cancelamento => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Cadastro_registra_so_os_campos_liberados()
+    {
+        var empresa = Exemplos.Empresa("11222333000144");
+        var (equipe, pessoa) = (Exemplos.Equipe(empresa), Exemplos.Pessoa(empresa));
+        await banco.GravarAsync(
+            empresa, equipe, pessoa,
+            new MembroEquipe(equipe.Id, pessoa.Id, PapelEquipe.Diretor, Exemplos.Agora));
+
+        var registros = await LerAsync(empresa);
+
+        Assert.Equal(4, registros.Count);
+        Assert.All(registros, r =>
+        {
+            Assert.Equal(AcaoAuditoria.Criou, r.Acao);
+            Assert.Null(r.UsuarioId);
+        });
+        Conferir(
+            registros, "Organizacao", empresa.Id,
+            """{ "nome": "Empresa", "cnpj": "11222333000144", "status": "Ativa" }""");
+        Conferir(
+            registros, "Usuario", pessoa.Id, """{ "papelSistema": "Usuario", "ativo": true }""");
+        Conferir(registros, "Equipe", equipe.Id, """{ "nome": "Equipe", "ativa": true }""");
+        Conferir(
+            registros, "MembroEquipe", equipe.Id,
+            $$"""
+            {
+              "usuarioId": "{{pessoa.Id}}",
+              "papel": "Diretor",
+              "entrouEm": "2026-12-22T12:00:00+00:00",
+              "saiuEm": null
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task Senha_nova_e_registrada_sem_o_hash_e_com_o_autor()
+    {
+        var empresa = Exemplos.Empresa();
+        var pessoa = Exemplos.Pessoa(empresa);
+        await banco.GravarAsync(empresa, pessoa);
+
+        await using (var escopo = banco.Abrir(empresa.Id, usuario: pessoa.Id))
+        {
+            var lida = await escopo.Banco.Usuarios.SingleAsync(Cancelamento);
+            lida.DefinirSenha("outro-hash");
+            lida.Desativar();
+            await escopo.Banco.SaveChangesAsync(Cancelamento);
+        }
+
+        var registro = Assert.Single(
+            await LerAsync(empresa), r => r.Acao == AcaoAuditoria.Alterou);
+        Assert.Equal(pessoa.Id, registro.UsuarioId);
+        ConferirDados(
+            """{ "ativo": { "antes": true, "depois": false }, "senhaRedefinida": true }""",
+            registro);
+    }
+
+    [Fact]
+    public async Task Descricao_da_equipe_e_registrada_sem_o_texto()
+    {
+        var empresa = Exemplos.Empresa();
+        var equipe = Exemplos.Equipe(empresa, "Antes");
+        await banco.GravarAsync(empresa, equipe);
+
+        await using (var escopo = banco.Abrir(empresa.Id))
+        {
+            (await escopo.Banco.Equipes.SingleAsync(Cancelamento)).Editar("Depois", "Texto novo");
+            await escopo.Banco.SaveChangesAsync(Cancelamento);
+        }
+
+        ConferirDados(
+            """
+            { "nome": { "antes": "Antes", "depois": "Depois" }, "descricaoAlterada": true }
+            """,
+            Assert.Single(await LerAsync(empresa), r => r.Acao == AcaoAuditoria.Alterou));
+    }
+
+    [Fact]
+    public async Task Gravacao_que_falha_nao_deixa_registro_nem_o_repete_na_nova_tentativa()
+    {
+        var empresa = Exemplos.Empresa();
+        var ocupado = Exemplos.Equipe(empresa, "Ocupado");
+        await banco.GravarAsync(empresa, ocupado);
+
+        await using (var escopo = banco.Abrir(empresa.Id))
+        {
+            var nova = Exemplos.Equipe(empresa, "ocupado");
+            escopo.Banco.Add(nova);
+            await Assert.ThrowsAsync<DbUpdateException>(
+                () => escopo.Banco.SaveChangesAsync(Cancelamento));
+            Assert.DoesNotContain(await LerAsync(empresa), r => r.EntidadeId == nova.Id);
+
+            nova.Editar("Livre", null);
+            await escopo.Banco.SaveChangesAsync(Cancelamento);
+
+            Assert.Single(await LerAsync(empresa), r => r.EntidadeId == nova.Id);
+        }
+    }
+
+    [Fact]
+    public async Task Mudar_um_vinculo_sem_saber_a_empresa_e_erro()
+    {
+        await using var escopo = banco.Abrir();
+        escopo.Banco.Add(new MembroEquipe(
+            Guid.NewGuid(), Guid.NewGuid(), PapelEquipe.Diretor, Exemplos.Agora));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => escopo.Banco.SaveChangesAsync(Cancelamento));
+    }
+
+    private async Task<List<LogAuditoria>> LerAsync(Organizacao empresa)
+    {
+        await using var escopo = banco.Abrir(empresa.Id);
+        return await escopo.Banco.LogsAuditoria.AsNoTracking().ToListAsync(Cancelamento);
+    }
+
+    private static void Conferir(
+        List<LogAuditoria> registros, string entidade, Guid id, string dados) =>
+        ConferirDados(
+            dados, Assert.Single(registros, r => r.Entidade == entidade && r.EntidadeId == id));
+
+    private static void ConferirDados(string esperado, LogAuditoria registro) =>
+        Assert.True(
+            JsonNode.DeepEquals(JsonNode.Parse(esperado), JsonNode.Parse(registro.Dados)),
+            registro.Dados);
+}
