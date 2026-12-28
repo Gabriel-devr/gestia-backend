@@ -58,6 +58,9 @@ public sealed class Semeador(
         await AcrescentarBlocosAsync(acervo, trechos, cancelamento);
         await AcrescentarAsync(Conversas.CriarSugestoes(acervo, datas), p => p.Id, cancelamento);
         await AcrescentarAsync(Conversas.CriarConsultas(datas), c => c.Id, cancelamento);
+        await AcrescentarAsync(
+            Decisoes.Criar(trechos.Values.SelectMany(t => t), datas), d => d.Id, cancelamento);
+        await AcrescentarAsync(Decisoes.CriarAcoes(datas), a => a.Id, cancelamento);
         await GuardarArquivosAsync(acervo, trechos, cancelamento);
 
         // Um salvamento só: ou entra tudo, ou nada.

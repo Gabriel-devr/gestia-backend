@@ -1,3 +1,5 @@
+using Plataforma.Domain.Acoes;
+using Plataforma.Domain.Decisoes;
 using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Organizacoes;
@@ -40,6 +42,24 @@ internal sealed record CamposAuditados(
                 nameof(Documento.Tipo),
                 nameof(Documento.Status),
                 nameof(Documento.SubstituiDocumentoId),
+            ]),
+            [typeof(Decisao)] = new(
+            [
+                nameof(Decisao.EquipeId),
+                nameof(Decisao.Titulo),
+                nameof(Decisao.Status),
+                nameof(Decisao.PropostaPorId),
+                nameof(Decisao.AvaliadaPorId),
+                nameof(Decisao.ConsultaOrigemId),
+            ]),
+            [typeof(Acao)] = new(
+            [
+                nameof(Acao.EquipeId),
+                nameof(Acao.DecisaoId),
+                nameof(Acao.Titulo),
+                nameof(Acao.ResponsavelId),
+                nameof(Acao.Prazo),
+                nameof(Acao.Status),
             ]),
         };
 }

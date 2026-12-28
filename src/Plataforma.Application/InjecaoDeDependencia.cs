@@ -1,11 +1,14 @@
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using Plataforma.Application.Acesso;
+using Plataforma.Application.Acoes;
 using Plataforma.Application.Assistente;
+using Plataforma.Application.Decisoes;
 using Plataforma.Application.Documentos;
 using Plataforma.Application.Equipes;
 using Plataforma.Application.Fontes;
 using Plataforma.Application.Indexacao;
+using Plataforma.Application.Paineis;
 using Plataforma.Application.Usuarios;
 
 namespace Plataforma.Application;
@@ -26,6 +29,9 @@ public static class InjecaoDeDependencia
         services.AddSingleton<IValidator<EnvioDeDocumento>, ValidadorDeEnvio>();
         services.AddSingleton<IValidator<MudarStatusDoDocumento>, ValidadorDeStatusDoDocumento>();
         services.AddSingleton<IValidator<Perguntar>, ValidadorDePergunta>();
+        services.AddSingleton<IValidator<AprovarDecisao>, ValidadorDeAprovacao>();
+        services.AddSingleton<IValidator<RejeitarDecisao>, ValidadorDeRejeicao>();
+        services.AddSingleton<IValidator<MudarStatusDaAcao>, ValidadorDeStatusDaAcao>();
 
         services.AddSingleton<CacheDeSessoes>();
         services.AddSingleton<PedidosDeNovaSenha>();
@@ -68,6 +74,14 @@ public static class InjecaoDeDependencia
         services.AddScoped<ConsultarHistorico>();
         services.AddScoped<RedigirResposta>();
         services.AddScoped<ResponderPergunta>();
+
+        services.AddScoped<ConsultarDecisoes>();
+        services.AddScoped<RegistrarProposta>();
+        services.AddScoped<AvaliarDecisao>();
+        services.AddScoped<ConsultarAcoes>();
+        services.AddScoped<AbrirAcao>();
+        services.AddScoped<AlterarStatusDaAcao>();
+        services.AddScoped<MontarPaineis>();
         return services;
     }
 }

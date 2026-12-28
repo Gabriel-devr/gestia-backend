@@ -25,6 +25,61 @@ namespace Plataforma.Infrastructure.Banco.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "extensions", "vector");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Plataforma.Domain.Acoes.Acao", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ConcluidaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CriadaPorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecisaoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Descricao")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("EquipeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Prazo")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("ResponsavelId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EquipeId", "Prazo");
+
+                    b.HasIndex("ResponsavelId", "Prazo");
+
+                    b.ToTable("Acao", "gestia", t =>
+                        {
+                            t.HasCheckConstraint("CK_Acao_ConcluidaEm", "(\"Status\" = 'Concluida') = (\"ConcluidaEm\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Acao_Status", "\"Status\" IN ('Aberta', 'EmAndamento', 'Concluida', 'Cancelada')");
+                        });
+                });
+
             modelBuilder.Entity("Plataforma.Domain.Auditoria.LogAuditoria", b =>
                 {
                     b.Property<Guid>("Id")
@@ -126,6 +181,103 @@ namespace Plataforma.Infrastructure.Banco.Migrations
                         .IsDescending(false, false, true);
 
                     b.ToTable("Consulta", "gestia");
+                });
+
+            modelBuilder.Entity("Plataforma.Domain.Decisoes.Decisao", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Alternativas")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("AvaliadaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("AvaliadaPorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ComentarioAvaliacao")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("ConsultaOrigemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Contexto")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EquipeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Justificativa")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("PropostaPorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EquipeId", "CriadoEm")
+                        .IsDescending(false, true);
+
+                    b.HasIndex("EquipeId", "Status");
+
+                    b.ToTable("Decisao", "gestia", t =>
+                        {
+                            t.HasCheckConstraint("CK_Decisao_AvaliadaEm", "(\"Status\" IN ('Aprovada', 'Rejeitada', 'EmRevisao')) = (\"AvaliadaEm\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Decisao_AvaliadaPorId", "(\"Status\" IN ('Aprovada', 'Rejeitada', 'EmRevisao')) = (\"AvaliadaPorId\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Decisao_ComentarioAvaliacao", "\"Status\" <> 'Rejeitada' OR \"ComentarioAvaliacao\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_Decisao_PropostaPorId", "\"AvaliadaPorId\" <> \"PropostaPorId\"");
+
+                            t.HasCheckConstraint("CK_Decisao_Status", "\"Status\" IN ('Rascunho', 'AguardandoAprovacao', 'Aprovada', 'Rejeitada', 'EmRevisao')");
+                        });
+                });
+
+            modelBuilder.Entity("Plataforma.Domain.Decisoes.FonteDecisao", b =>
+                {
+                    b.Property<Guid>("DecisaoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TrechoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DocumentoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EquipeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("integer");
+
+                    b.HasKey("DecisaoId", "TrechoId");
+
+                    b.HasIndex("DocumentoId");
+
+                    b.HasIndex("DecisaoId", "Ordem")
+                        .IsUnique();
+
+                    b.ToTable("FonteDecisao", "gestia");
                 });
 
             modelBuilder.Entity("Plataforma.Domain.Documentos.BlocoBusca", b =>
@@ -588,6 +740,41 @@ namespace Plataforma.Infrastructure.Banco.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Plataforma.Domain.Acoes.Acao", b =>
+                {
+                    b.HasOne("Plataforma.Domain.Usuarios.Usuario", "CriadaPor")
+                        .WithMany()
+                        .HasForeignKey("CriadaPorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Plataforma.Domain.Equipes.Equipe", "Equipe")
+                        .WithMany()
+                        .HasForeignKey("EquipeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Plataforma.Domain.Usuarios.Usuario", "Responsavel")
+                        .WithMany()
+                        .HasForeignKey("ResponsavelId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Plataforma.Domain.Decisoes.Decisao", "Decisao")
+                        .WithMany()
+                        .HasForeignKey("DecisaoId", "EquipeId")
+                        .HasPrincipalKey("Id", "EquipeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CriadaPor");
+
+                    b.Navigation("Decisao");
+
+                    b.Navigation("Equipe");
+
+                    b.Navigation("Responsavel");
+                });
+
             modelBuilder.Entity("Plataforma.Domain.Auditoria.LogAuditoria", b =>
                 {
                     b.HasOne("Plataforma.Domain.Organizacoes.Organizacao", null)
@@ -639,6 +826,61 @@ namespace Plataforma.Infrastructure.Banco.Migrations
                     b.Navigation("Equipe");
 
                     b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("Plataforma.Domain.Decisoes.Decisao", b =>
+                {
+                    b.HasOne("Plataforma.Domain.Usuarios.Usuario", "AvaliadaPor")
+                        .WithMany()
+                        .HasForeignKey("AvaliadaPorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Plataforma.Domain.Equipes.Equipe", "Equipe")
+                        .WithMany()
+                        .HasForeignKey("EquipeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Plataforma.Domain.Usuarios.Usuario", "PropostaPor")
+                        .WithMany()
+                        .HasForeignKey("PropostaPorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Plataforma.Domain.Consultas.Consulta", "ConsultaOrigem")
+                        .WithMany()
+                        .HasForeignKey("ConsultaOrigemId", "EquipeId")
+                        .HasPrincipalKey("Id", "EquipeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("AvaliadaPor");
+
+                    b.Navigation("ConsultaOrigem");
+
+                    b.Navigation("Equipe");
+
+                    b.Navigation("PropostaPor");
+                });
+
+            modelBuilder.Entity("Plataforma.Domain.Decisoes.FonteDecisao", b =>
+                {
+                    b.HasOne("Plataforma.Domain.Decisoes.Decisao", "Decisao")
+                        .WithMany("Fontes")
+                        .HasForeignKey("DecisaoId", "EquipeId")
+                        .HasPrincipalKey("Id", "EquipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Plataforma.Domain.Documentos.TrechoDocumento", "Trecho")
+                        .WithMany()
+                        .HasForeignKey("TrechoId", "DocumentoId", "EquipeId")
+                        .HasPrincipalKey("Id", "DocumentoId", "EquipeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Decisao");
+
+                    b.Navigation("Trecho");
                 });
 
             modelBuilder.Entity("Plataforma.Domain.Documentos.BlocoBusca", b =>
@@ -767,6 +1009,11 @@ namespace Plataforma.Infrastructure.Banco.Migrations
             modelBuilder.Entity("Plataforma.Domain.Consultas.Consulta", b =>
                 {
                     b.Navigation("Citacoes");
+                });
+
+            modelBuilder.Entity("Plataforma.Domain.Decisoes.Decisao", b =>
+                {
+                    b.Navigation("Fontes");
                 });
 #pragma warning restore 612, 618
         }

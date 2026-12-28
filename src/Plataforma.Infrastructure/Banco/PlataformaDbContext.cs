@@ -3,8 +3,10 @@ using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 using Npgsql;
 using Plataforma.Application.Banco;
 using Plataforma.Application.Comum;
+using Plataforma.Domain.Acoes;
 using Plataforma.Domain.Auditoria;
 using Plataforma.Domain.Consultas;
+using Plataforma.Domain.Decisoes;
 using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Organizacoes;
@@ -42,6 +44,10 @@ public sealed class PlataformaDbContext(
     public DbSet<Consulta> Consultas => Set<Consulta>();
 
     public DbSet<CitacaoConsulta> CitacoesConsulta => Set<CitacaoConsulta>();
+
+    public DbSet<Decisao> Decisoes => Set<Decisao>();
+
+    public DbSet<Acao> Acoes => Set<Acao>();
 
     public DbSet<LogAuditoria> LogsAuditoria => Set<LogAuditoria>();
 
@@ -166,5 +172,12 @@ public sealed class PlataformaDbContext(
         modelo.Entity<CitacaoConsulta>().HasQueryFilter(
             Filtros.Organizacao,
             x => EmpresaId != null && x.Consulta.Equipe.OrganizacaoId == EmpresaId);
+        modelo.Entity<Decisao>().HasQueryFilter(
+            Filtros.Organizacao, x => EmpresaId != null && x.Equipe.OrganizacaoId == EmpresaId);
+        modelo.Entity<FonteDecisao>().HasQueryFilter(
+            Filtros.Organizacao,
+            x => EmpresaId != null && x.Decisao.Equipe.OrganizacaoId == EmpresaId);
+        modelo.Entity<Acao>().HasQueryFilter(
+            Filtros.Organizacao, x => EmpresaId != null && x.Equipe.OrganizacaoId == EmpresaId);
     }
 }
