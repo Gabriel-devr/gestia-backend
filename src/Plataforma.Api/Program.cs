@@ -1,0 +1,36 @@
+using Plataforma.Api;
+using Plataforma.Api.Configuracao;
+using Plataforma.Api.Pipeline;
+using Plataforma.Infrastructure;
+
+ArquivoEnv.CarregarSeLocal();
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddApi(builder.Configuration);
+
+if (builder.Environment.IsProduction())
+{
+    builder.Logging.ClearProviders();
+    builder.Logging.AddJsonConsole(o =>
+    {
+        o.UseUtcTimestamp = true;
+        o.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
+        // O traceId devolvido no erro 500 chega às linhas do log pelos escopos.
+        o.IncludeScopes = true;
+    });
+}
+
+var app = builder.Build();
+
+app.UsePipeline();
+app.MapHealthChecks("/health");
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+    app.UseSwaggerUI(o => o.SwaggerEndpoint("/openapi/v1.json", "API da Gestia"));
+}
+
+app.Run();

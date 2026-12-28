@@ -1,0 +1,88 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Plataforma.Api;
+using Plataforma.Api.Configuracao;
+using Plataforma.Infrastructure;
+
+namespace Plataforma.Tests.Integracao;
+
+public sealed class ConfiguracaoTests
+{
+    [Theory]
+    [InlineData("Testes", "Cors:Origens", "*", "Cors__Origens")]
+    [InlineData("Testes", "Cors:Origens", "https://site.exemplo/", "Cors__Origens")]
+    [InlineData("Testes", "Fuso", "Marte/Olimpo", "Fuso")]
+    [InlineData("Production", "Proxy:Segredo", " ", "Proxy__Segredo")]
+    public async Task Valor_invalido_impede_a_inicializacao_e_diz_a_variavel(
+        string ambiente, string chave, string valor, string variavel)
+    {
+        // Sem a fábrica de testes: quando a API não sobe, ela descarta o host em paralelo e às vezes
+        // esconde o erro original.
+        var builder = WebApplication.CreateBuilder(
+            new WebApplicationOptions { EnvironmentName = ambiente });
+        builder.Configuration.AddInMemoryCollection([new(chave, valor)]);
+        builder.Services.AddInfrastructure(builder.Configuration);
+        builder.Services.AddApi(builder.Configuration);
+        await using var app = builder.Build();
+
+        var erro = Assert.Throws<OptionsValidationException>(
+            app.Services.GetRequiredService<IStartupValidator>().Validate);
+
+        Assert.Contains(variavel, erro.Message);
+    }
+
+    [Theory]
+    [InlineData("Development", true)]
+    [InlineData("Demonstracao", true)]
+    [InlineData("Production", false)]
+    [InlineData(null, false)]
+    public void Env_so_e_lido_nos_ambientes_locais(string? ambiente, bool lido)
+    {
+        var variavel = $"Teste__Ambiente{Guid.NewGuid():N}";
+        var pasta = Directory.CreateTempSubdirectory();
+        try
+        {
+            var caminho = Path.Combine(pasta.FullName, ".env");
+            File.WriteAllText(caminho, $"{variavel}=do-arquivo\n");
+
+            ArquivoEnv.CarregarSeLocal(ambiente, caminho);
+
+            Assert.Equal(
+                lido ? "do-arquivo" : null, Environment.GetEnvironmentVariable(variavel));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(variavel, null);
+            pasta.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Variavel_real_vence_o_env_achado_em_uma_pasta_acima()
+    {
+        var id = Guid.NewGuid().ToString("N");
+        var (existente, nova) = ($"Teste__Existente{id}", $"Teste__Nova{id}");
+        var raiz = Directory.CreateTempSubdirectory();
+        try
+        {
+            var projeto = raiz.CreateSubdirectory("src").CreateSubdirectory("projeto");
+            File.WriteAllText(
+                Path.Combine(raiz.FullName, ".env"),
+                $"{existente}=do-arquivo\n{nova}='com $cifrao # e espaço'\n");
+            Environment.SetEnvironmentVariable(existente, "real");
+
+            ArquivoEnv.Carregar(Path.Combine(projeto.FullName, ".env"));
+
+            Assert.Equal("real", Environment.GetEnvironmentVariable(existente));
+            Assert.Equal("com $cifrao # e espaço", Environment.GetEnvironmentVariable(nova));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(existente, null);
+            Environment.SetEnvironmentVariable(nova, null);
+            raiz.Delete(recursive: true);
+        }
+    }
+}
