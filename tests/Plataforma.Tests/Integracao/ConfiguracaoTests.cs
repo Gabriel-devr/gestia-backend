@@ -35,13 +35,17 @@ public sealed class ConfiguracaoTests
     [InlineData("Testes", "Gemini:ApiKey", "chave-sigilosa\n", "Gemini__ApiKey")]
     [InlineData("Testes", "Gemini:ModeloChat", "", "Gemini__ModeloChat")]
     [InlineData("Testes", "Gemini:ModeloEmbedding", "../outro", "Gemini__ModeloEmbedding")]
+    [InlineData("Testes", "Gemini:PrazoDoChat", "00:05:01", "Gemini__PrazoDoChat")]
+    [InlineData("Testes", "Gemini:PrazoDoChat", "00:00:00", "Gemini__PrazoDoChat")]
     [InlineData("Testes", "Gemini:Url", "http://ia.exemplo", "Gemini__Url")]
     [InlineData("Testes", "Indexacao:PaginasDoPdf", "0", "Indexacao__")]
     [InlineData("Testes", "Indexacao:PedidosPorMinuto", "0", "Indexacao__")]
     [InlineData("Testes", "Indexacao:TempoDeExtracao", "00:05:01", "Indexacao__")]
     [InlineData("Testes", "Limites:Pergunta", "0", "Limites__")]
+    [InlineData("Testes", "Limites:Relatorio", "0", "Limites__")]
     [InlineData("Testes", "Assistente:LimiteDeDistancia", "0", "Assistente__")]
     [InlineData("Testes", "Assistente:Prazo", "00:00:00", "Assistente__")]
+    [InlineData("Testes", "Assistente:PrazoDoRelatorio", "00:05:01", "Assistente__")]
     [InlineData("Production", "Proxy:Segredo", " ", "Proxy__Segredo")]
     public async Task Valor_invalido_impede_a_inicializacao_e_diz_a_variavel(
         string ambiente, string chave, string valor, string variavel)

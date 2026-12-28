@@ -206,6 +206,27 @@ public sealed class AuditoriaTests(BancoDeTeste banco) : IClassFixture<BancoDeTe
     }
 
     [Fact]
+    public async Task Relatorio_registra_o_periodo_sem_o_texto()
+    {
+        var empresa = Exemplos.Empresa();
+        var (equipe, pessoa) = (Exemplos.Equipe(empresa), Exemplos.Pessoa(empresa));
+        var relatorio = Exemplos.Relatorio(equipe.Id, pessoa.Id);
+        await banco.GravarAsync(empresa, equipe, pessoa);
+        await banco.GravarComEmpresaAsync(empresa.Id, relatorio);
+
+        ConferirDados(
+            $$"""
+            {
+              "equipeId": "{{equipe.Id}}",
+              "tipo": "Periodo",
+              "periodoInicio": "2026-12-22",
+              "periodoFim": "2026-12-22"
+            }
+            """,
+            Assert.Single(await LerAsync(empresa), r => r.EntidadeId == relatorio.Id));
+    }
+
+    [Fact]
     public async Task Mudar_um_vinculo_sem_saber_a_empresa_e_erro()
     {
         await using var escopo = banco.Abrir();

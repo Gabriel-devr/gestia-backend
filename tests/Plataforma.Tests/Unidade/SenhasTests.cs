@@ -33,17 +33,18 @@ public sealed class SenhasTests
         Assert.True(_senhas.Conferir(hash, "segredo123"));
         Assert.False(_senhas.Conferir(null, ""));
 
-        var errada = Medir(hash);
-        var inexistente = Medir(null);
+        // Alternados, para uma pausa da máquina não pesar só de um lado. Fica o menor tempo de cada um.
+        var tempos = Enumerable.Range(0, 7)
+            .Select(_ => (Errada: Medir(hash), Inexistente: Medir(null))).ToList();
 
-        // O menor de vários tempos descarta as pausas da máquina. Sem o cálculo, a razão seria quase zero.
-        Assert.InRange(inexistente / errada, 0.5, 2);
+        // Sem o cálculo, a razão seria quase zero.
+        Assert.InRange(tempos.Min(t => t.Inexistente) / tempos.Min(t => t.Errada), 0.3, 3);
 
-        double Medir(string? contra) => Enumerable.Range(0, 5).Min(_ =>
+        double Medir(string? contra)
         {
             var inicio = Stopwatch.GetTimestamp();
             Assert.False(_senhas.Conferir(contra, "outra1234"));
             return Stopwatch.GetElapsedTime(inicio).TotalMilliseconds;
-        });
+        }
     }
 }

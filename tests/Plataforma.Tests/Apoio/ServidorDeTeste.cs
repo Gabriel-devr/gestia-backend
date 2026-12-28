@@ -114,7 +114,8 @@ public sealed class ServidorDeTeste : IAsyncDisposable
     private static async Task ExecutarNoServidorAsync(string sql)
     {
         await using var conexao = await ConectarAoServidorAsync();
-        await using var comando = new NpgsqlCommand(sql, conexao);
+        // Criar e apagar um banco espera o disco, e com a suíte em paralelo isso passa dos 30 s do padrão.
+        await using var comando = new NpgsqlCommand(sql, conexao) { CommandTimeout = 180 };
         await comando.ExecuteNonQueryAsync();
     }
 

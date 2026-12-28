@@ -71,6 +71,7 @@ public sealed class SeedTests(ServidorDeTeste servidor, BancoDeTeste comum)
         Assert.True(codigo == 0, saida);
         await using var escopo = banco.Abrir(Ids.Empresa.Aurora);
         var documentos = escopo.Banco.Documentos.IgnoreQueryFilters();
+        await escopo.Banco.Relatorios.IgnoreQueryFilters().ExecuteDeleteAsync(Cancelamento);
         await escopo.Banco.Acoes.IgnoreQueryFilters().ExecuteDeleteAsync(Cancelamento);
         await escopo.Banco.Decisoes.IgnoreQueryFilters().ExecuteDeleteAsync(Cancelamento);
         await escopo.Banco.Consultas.IgnoreQueryFilters().ExecuteDeleteAsync(Cancelamento);
@@ -79,7 +80,12 @@ public sealed class SeedTests(ServidorDeTeste servidor, BancoDeTeste comum)
         (codigo, saida) = await SemearAsync(banco);
 
         Assert.True(codigo == 0, saida);
-        Assert.Contains("Linhas gravadas: 215", saida);
+        // Os meses dos relatórios, e com eles as fontes, dependem do dia em que o seed roda.
+        var relatorios = await escopo.Banco.Relatorios.AsNoTracking()
+            .Include(r => r.Fontes).ToListAsync(Cancelamento);
+        Assert.Equal(4, relatorios.Count);
+        var doRelatorio = relatorios.Sum(r => 1 + r.Fontes.Count);
+        Assert.Contains($"Linhas gravadas: {215 + doRelatorio}", saida);
         Assert.DoesNotContain("faltam os vetores", saida);
         Assert.Contains("Os arquivos de demonstração não vão ser enviados", saida);
         // Só os da empresa: o do outro cliente fica de fora.

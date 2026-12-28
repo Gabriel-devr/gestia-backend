@@ -1,9 +1,7 @@
-using System.Data.Common;
 using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Plataforma.Application.Comum;
 using Plataforma.Domain.Acoes;
@@ -289,20 +287,5 @@ public sealed class PaineisTests(ApiComBanco api) : IClassFixture<ApiComBanco>
         EmpresaDeTeste Empresa, Usuario Beatriz, Usuario Rafael, Guid Equipe, string Token)
     {
         public string Endereco => $"/api/equipes/{Equipe}/painel";
-    }
-
-    private sealed class ContadorDeComandos : DbCommandInterceptor
-    {
-        public int Total { get; set; }
-
-        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
-            DbCommand command,
-            CommandEventData eventData,
-            InterceptionResult<DbDataReader> result,
-            CancellationToken cancellationToken = default)
-        {
-            Total++;
-            return ValueTask.FromResult(result);
-        }
     }
 }

@@ -30,6 +30,8 @@ public sealed class RotasTests
         $"GET /api/equipes/{{equipeId:guid}}/documentos: LeituraDaEquipe",
         $"GET /api/equipes/{{equipeId:guid}}/membros: GestaoDaEquipe",
         $"GET /api/equipes/{{equipeId:guid}}/painel: DiretorDaEquipe",
+        $"GET /api/equipes/{{equipeId:guid}}/relatorios/{{id:guid}}: GestaoDaEquipe",
+        $"GET /api/equipes/{{equipeId:guid}}/relatorios: GestaoDaEquipe",
         $"GET /api/equipes/{{equipeId:guid}}: GestaoDaEquipe",
         $"GET /api/equipes: DirecaoOuAdmin",
         $"GET /api/me: Logado",
@@ -53,6 +55,7 @@ public sealed class RotasTests
         $"POST /api/equipes/{{equipeId:guid}}/documentos/{{id:guid}}/substituir: GestaoDaEquipe",
         $"POST /api/equipes/{{equipeId:guid}}/documentos: GestaoDaEquipe",
         $"POST /api/equipes/{{equipeId:guid}}/membros: GestaoDaEquipe",
+        $"POST /api/equipes/{{equipeId:guid}}/relatorios: DiretorDaEquipe",
         $"POST /api/equipes: DirecaoOuAdmin",
         $"POST /api/usuarios: DirecaoOuAdmin",
         $"PUT /api/equipes/{{equipeId:guid}}: AdminDaEmpresa",
@@ -109,6 +112,8 @@ public sealed class RotasTests
                 "get /api/equipes/{equipeId}/documentos/{id}/arquivo 200,401,403,404,503,504 com token",
                 "get /api/equipes/{equipeId}/membros 200,401,403,404 com token",
                 "get /api/equipes/{equipeId}/painel 200,401,403,404 com token",
+                "get /api/equipes/{equipeId}/relatorios 200,401,403,404 com token",
+                "get /api/equipes/{equipeId}/relatorios/{id} 200,401,403,404 com token",
                 "get /api/me 200,401 com token",
                 "get /api/usuarios 200,401,403 com token",
                 "get /api/usuarios/opcoes 200,401,403 com token",
@@ -134,6 +139,7 @@ public sealed class RotasTests
                 "post /api/equipes/{equipeId}/documentos/{id}/substituir "
                     + "202,400,401,403,404,409,503,504 com token",
                 "post /api/equipes/{equipeId}/membros 201,400,401,403,404,409 com token",
+                "post /api/equipes/{equipeId}/relatorios 201,400,401,403,404,429,503,504 com token",
                 "post /api/usuarios 201,400,401,403,404,409 com token",
                 "put /api/equipes/{equipeId} 200,400,401,403,404,409 com token",
             ],
@@ -249,6 +255,26 @@ public sealed class RotasTests
                 "documentosComErro:array", "equipeId:string", "equipeNome:string", "totais:TotaisDaEquipe",
             ],
             Campos("PainelEquipe"));
+        string[] doResumo =
+        [
+            "criadoEm:string", "equipeId:string", "equipeNome:string", "geradoPor:Pessoa", "id:string",
+            "periodoFim:string", "periodoInicio:string", "tipo:TipoRelatorio",
+        ];
+        Assert.Equal(doResumo, Campos("RelatorioResumo"));
+        Assert.Equal(
+            doResumo.Concat(["conteudoMarkdown:string", "fontes:array", "numeros:NumerosDoPeriodo"])
+                .Order(StringComparer.Ordinal),
+            Campos("Relatorio"));
+        Assert.Equal(
+            [
+                "acoes:integer", "acoesAtrasadas:integer", "acoesConcluidas:integer",
+                "decisoesAguardando:integer", "decisoesAprovadas:integer", "decisoesPropostas:integer",
+                "documentosEnviados:integer",
+            ],
+            Campos("NumerosDoPeriodo"));
+        Assert.Equal(["periodoFim:string", "periodoInicio:string"], Campos("GerarRelatorio"));
+        Assert.Equal(["periodoFim", "periodoInicio"], Obrigatorios("GerarRelatorio"));
+        Assert.Equal(["Periodo"], Valores(esquemas.GetProperty("TipoRelatorio")));
         string[] doTrecho =
         [
             "antes:array de string", "depois:array de string", "documentoId:string", "documentoTitulo:string",

@@ -5,6 +5,7 @@ using Plataforma.Domain.Decisoes;
 using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Organizacoes;
+using Plataforma.Domain.Relatorios;
 using Plataforma.Domain.Usuarios;
 using Plataforma.Infrastructure.Banco;
 using Plataforma.Tests.Apoio;
@@ -91,6 +92,13 @@ public sealed class FiltroPorEmpresaTests(BancoDeTeste banco)
         Assert.Equal(
             _uma.Id,
             await lido.Acoes.Select(a => a.Equipe.OrganizacaoId).SingleAsync(Cancelamento));
+        Assert.Equal(
+            _uma.Id,
+            await lido.Relatorios.Select(r => r.Equipe.OrganizacaoId).SingleAsync(Cancelamento));
+        Assert.Equal(
+            _uma.Id,
+            await lido.Set<RelatorioFonte>()
+                .Select(f => f.Relatorio.Equipe.OrganizacaoId).SingleAsync(Cancelamento));
         Assert.All(
             await lido.LogsAuditoria.ToListAsync(Cancelamento),
             l => Assert.Equal(_uma.Id, l.OrganizacaoId));
@@ -125,6 +133,7 @@ public sealed class FiltroPorEmpresaTests(BancoDeTeste banco)
             new Consulta(equipe.Id, pessoa.Id, "Pergunta?", "Texto [1]", [trecho.Id], Exemplos.Agora),
             Exemplos.Decisao(equipe.Id, pessoa.Id, fontes: trecho),
             Exemplos.Acao(equipe.Id, pessoa.Id, pessoa.Id),
+            Exemplos.Relatorio(equipe.Id, pessoa.Id, fontes: trecho),
         ];
     }
 
@@ -156,6 +165,8 @@ public sealed class FiltroPorEmpresaTests(BancoDeTeste banco)
             await Contar(banco.Decisoes),
             await Contar(banco.Set<FonteDecisao>()),
             await Contar(banco.Acoes),
+            await Contar(banco.Relatorios),
+            await Contar(banco.Set<RelatorioFonte>()),
             await Contar(banco.LogsAuditoria),
         ];
 
