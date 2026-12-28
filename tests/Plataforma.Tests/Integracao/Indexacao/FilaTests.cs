@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Plataforma.Application.Documentos;
 using Plataforma.Application.Indexacao;
 using Plataforma.Domain.Documentos;
+using Plataforma.Domain.Organizacoes;
 using Plataforma.Tests.Apoio;
 using NaFila = Plataforma.Tests.Apoio.ApiDeIndexacao.NaFila;
 
@@ -79,6 +80,19 @@ public sealed class FilaTests(ApiDeIndexacao api) : IClassFixture<ApiDeIndexacao
         Assert.False(await escopo.Banco.LogsAuditoria.AnyAsync(
             l => l.EntidadeId == antigo.Id
                 && l.Acao == Domain.Auditoria.AcaoAuditoria.Alterou, Cancelamento));
+    }
+
+    /// <summary>A suspensão corta o acesso das pessoas. Reativada, a empresa acha o documento pronto.</summary>
+    [Fact]
+    public async Task Documento_de_empresa_suspensa_segue_na_fila()
+    {
+        var item = await api.EnfileirarAsync();
+        await api.MudarComoAsync(item.EmpresaId, async b =>
+            (await b.Organizacoes.SingleAsync(Cancelamento)).AlterarStatus(StatusOrganizacao.Suspensa));
+
+        Assert.True(await api.NovoWorker().ExecutarAsync(Cancelamento));
+
+        await item.ConferirAsync(Indexado, 1);
     }
 
     [Fact]
