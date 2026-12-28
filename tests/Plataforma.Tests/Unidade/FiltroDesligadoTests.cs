@@ -28,6 +28,8 @@ public sealed class FiltroDesligadoTests
                 ("Plataforma.Application/Acesso/SituacaoDaSessao.cs", 1),
                 // Unicidade de e-mail, que também vale para a plataforma inteira.
                 ("Plataforma.Application/Banco/Repeticoes.cs", 1),
+                // O dono da plataforma vê o cadastro e os contadores de todas as empresas.
+                ("Plataforma.Application/Empresas/ConsultarEmpresas.cs", 1),
                 // Fila de indexação, uma só para todas as empresas.
                 ("Plataforma.Infrastructure/Indexacao/FilaDeIndexacao.cs", 1),
                 // Dados de demonstração de várias empresas.

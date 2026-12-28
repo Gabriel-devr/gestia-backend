@@ -6,7 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Usuarios;
 using Plataforma.Tests.Apoio;
-using PoliticasDaApi = Plataforma.Api.Seguranca.Politicas;
 
 namespace Plataforma.Tests.Integracao.Equipes;
 
@@ -129,29 +128,36 @@ public sealed class AcessoPorEquipeTests(ApiComBanco api) : IClassFixture<ApiCom
             new HttpMethod(metodo), endereco, token: token)).StatusCode;
     }
 
-    /// <summary>Percorre as rotas registradas, então vale também para as que ainda vão chegar.</summary>
+    /// <summary>
+    /// Percorre todas as rotas registradas. A exceção é pelo endereço, e não pela política: uma rota nova
+    /// que o SuperAdmin alcance reprova aqui, mesmo que a política dela o deixe entrar.
+    /// </summary>
     [Fact]
     public async Task O_SuperAdmin_nao_alcanca_nenhuma_rota_de_empresa()
     {
         var elenco = await CriarElencoAsync();
-        string[] foraDaEmpresa = [PoliticasDaApi.Logado, PoliticasDaApi.SuperAdmin];
+        string[] foraDaEmpresa =
+        [
+            "GET /api/me",
+            "GET /api/plataforma/empresas",
+            "PATCH /api/plataforma/empresas/{id:guid}/status",
+        ];
         var rotas = api.Api.Services.GetRequiredService<EndpointDataSource>().Endpoints
             .Cast<RouteEndpoint>()
             .Where(r => !r.RoutePattern.RawText!.StartsWith(
                 RotasDeTeste.Prefixo, StringComparison.Ordinal))
             .Where(r => r.Metadata.GetMetadata<IAllowAnonymous>() is null)
-            .Where(r => r.Metadata.GetOrderedMetadata<IAuthorizeData>()
-                .All(a => !foraDaEmpresa.Contains(a.Policy)))
-            .ToList();
+            .ToLookup(r => foraDaEmpresa.Contains($"{Metodo(r)} {r.RoutePattern.RawText!.TrimEnd('/')}"));
 
-        Assert.True(rotas.Count >= 36);
-        foreach (var rota in rotas)
+        Assert.Equal(foraDaEmpresa.Length, rotas[true].Count());
+        Assert.True(rotas[false].Count() >= 36);
+        foreach (var rota in rotas[false])
         {
             // Um id que existe, para um 404 não se passar por recusa.
             var endereco = string.Join('/', rota.RoutePattern.PathSegments.Select(
                 s => s.Parts is [RoutePatternParameterPart] ? $"{elenco.Equipe}"
                     : ((RoutePatternLiteralPart)s.Parts[0]).Content));
-            var metodo = rota.Metadata.GetRequiredMetadata<IHttpMethodMetadata>().HttpMethods[0];
+            var metodo = Metodo(rota);
 
             var resposta = await api.EnviarAsync(
                 new HttpMethod(metodo), $"/{endereco}", token: elenco.SuperAdmin);
@@ -159,7 +165,11 @@ public sealed class AcessoPorEquipeTests(ApiComBanco api) : IClassFixture<ApiCom
             Assert.True(
                 resposta.StatusCode == HttpStatusCode.Forbidden,
                 $"{metodo} {endereco} deu {resposta.StatusCode}.");
+            await resposta.ConferirRecusaAsync(HttpStatusCode.Forbidden, "Sem permissão", SemPermissao);
         }
+
+        static string Metodo(RouteEndpoint rota) =>
+            rota.Metadata.GetRequiredMetadata<IHttpMethodMetadata>().HttpMethods[0];
     }
 
     [Fact]

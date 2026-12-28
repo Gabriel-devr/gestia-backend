@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Plataforma.Application.Comum;
 using Plataforma.Infrastructure.Seed;
 using Plataforma.Tests.Apoio;
@@ -146,10 +147,82 @@ public sealed class DemonstracaoTests(ApiDaDemonstracao api) : IClassFixture<Api
         }
     }
 
+    [Fact]
+    public async Task SuperAdmin_ve_doze_empresas_por_nome_com_os_numeros_do_banco()
+    {
+        var empresas = await ListarEmpresasAsync("");
+
+        Assert.Equal(
+            [
+                "Aurora Engenharia", "Bosque Paisagismo", "Cia. do Grão Alimentos", "Clínica Santa Rita",
+                "Delta Logística", "Editora Pátio", "Farol Contabilidade", "Instituto Girassol",
+                "Moinho Santa Fé", "Norte Energia Solar", "Olaria do Vale", "Rede Vida Farma",
+            ],
+            empresas.Select(Nome));
+        Assert.Equal(["Delta Logística", "Instituto Girassol"], empresas
+            .Where(e => Status(e) == "Suspensa").Select(Nome));
+        Assert.Equal("12.345.678/0001-90", empresas[0].GetProperty("cnpj").GetString());
+        Assert.Equal([(42, 60), (1, 1)], empresas.Take(2).Select(e => (
+            e.GetProperty("totalUsuarios").GetInt32(), e.GetProperty("totalDocumentos").GetInt32())));
+
+        var mes = _relogio.MesAtual;
+        await using var conexao = await api.Banco.ConectarAsync();
+        foreach (var empresa in empresas)
+        {
+            await using var comando = new NpgsqlCommand(
+                """
+                SELECT format('%s|%s|%s',
+                    (SELECT count(*) FROM "Usuario" WHERE "OrganizacaoId" = $1),
+                    (SELECT count(*) FROM "Documento" WHERE "EquipeId" IN
+                        (SELECT "Id" FROM "Equipe" WHERE "OrganizacaoId" = $1)),
+                    (SELECT count(*) FROM "Consulta" WHERE "CriadoEm" >= $2 AND "CriadoEm" < $3
+                        AND "EquipeId" IN (SELECT "Id" FROM "Equipe" WHERE "OrganizacaoId" = $1)))
+                """,
+                conexao);
+            comando.Parameters.AddWithValue(empresa.GetProperty("id").GetGuid());
+            comando.Parameters.AddWithValue(mes.Inicio.ToUniversalTime());
+            comando.Parameters.AddWithValue(mes.Fim.ToUniversalTime());
+            Assert.Equal(
+                await comando.ExecuteScalarAsync(Cancelamento),
+                $"{empresa.GetProperty("totalUsuarios")}|{empresa.GetProperty("totalDocumentos")}"
+                    + $"|{empresa.GetProperty("consultasNoMes")}");
+        }
+    }
+
+    [Theory]
+    [InlineData("?status=Suspensa", "Delta Logística", "Instituto Girassol")]
+    [InlineData("?status=Suspensa&busca=delta", "Delta Logística")]
+    [InlineData("?status=Ativa&busca=delta")]
+    [InlineData("?status=Outro")]
+    [InlineData("?status=suspensa")]
+    [InlineData("?status=&busca=%20%20AURORA%20", "Aurora Engenharia")]
+    [InlineData("?busca=P%C3%81TIO", "Editora Pátio")]
+    [InlineData("?busca=patio")]
+    [InlineData("?busca=12.345.678", "Aurora Engenharia")]
+    [InlineData("?busca=123456780001", "Aurora Engenharia")]
+    [InlineData("?busca=8/0001-9", "Aurora Engenharia")]
+    [InlineData("?busca=12%20345")]
+    [InlineData("?busca=.", "Cia. do Grão Alimentos")]
+    [InlineData("?busca=-")]
+    [InlineData("?busca=%25")]
+    [InlineData("?busca=%00")]
+    public async Task Empresas_sao_filtradas_por_status_e_por_nome_ou_cnpj(
+        string filtro, params string[] esperadas) =>
+        Assert.Equal(esperadas, (await ListarEmpresasAsync(filtro)).Select(Nome));
+
+    private static string Nome(JsonElement item) => item.GetProperty("nome").GetString()!;
+
     private static string Status(JsonElement item) => item.GetProperty("status").GetString()!;
 
     private static IEnumerable<Guid> IdsDe(JsonElement lista) =>
         lista.EnumerateArray().Select(i => i.GetProperty("id").GetGuid());
+
+    private async Task<List<JsonElement>> ListarEmpresasAsync(string filtro)
+    {
+        var carlos = await SessaoDeTeste.LerAsync(await api.EntrarAsync("carlos.mendes@gestia.com.br"));
+        var resposta = await api.LerAsync($"/api/plataforma/empresas{filtro}", carlos.Token);
+        return [.. (await resposta.LerCorpoAsync()).EnumerateArray()];
+    }
 
     private async Task<List<JsonElement>> ListarAsync(string pessoa, string endereco) =>
         [.. (await LerAsync(pessoa, endereco)).EnumerateArray()];

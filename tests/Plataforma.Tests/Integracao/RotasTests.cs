@@ -35,10 +35,12 @@ public sealed class RotasTests
         $"GET /api/equipes/{{equipeId:guid}}: GestaoDaEquipe",
         $"GET /api/equipes: DirecaoOuAdmin",
         $"GET /api/me: Logado",
+        $"GET /api/plataforma/empresas: SuperAdmin",
         $"GET /api/usuarios/opcoes: DirecaoOuAdmin",
         $"GET /api/usuarios: AdminDaEmpresa",
         $"PATCH /api/equipes/{{equipeId:guid}}/acoes/{{id:guid}}/status: MembroDaEquipe",
         $"PATCH /api/equipes/{{equipeId:guid}}/documentos/{{id:guid}}/status: GestaoDaEquipe",
+        $"PATCH /api/plataforma/empresas/{{id:guid}}/status: SuperAdmin",
         $"PATCH /api/usuarios/{{id:guid}}/senha: DaEmpresa",
         $"PATCH /api/usuarios/{{id:guid}}/status: AdminDaEmpresa",
         $"POST /api/auth/esqueci-senha: {Publica}",
@@ -115,10 +117,12 @@ public sealed class RotasTests
                 "get /api/equipes/{equipeId}/relatorios 200,401,403,404 com token",
                 "get /api/equipes/{equipeId}/relatorios/{id} 200,401,403,404 com token",
                 "get /api/me 200,401 com token",
+                "get /api/plataforma/empresas 200,401,403 com token",
                 "get /api/usuarios 200,401,403 com token",
                 "get /api/usuarios/opcoes 200,401,403 com token",
                 "patch /api/equipes/{equipeId}/acoes/{id}/status 200,400,401,403,404 com token",
                 "patch /api/equipes/{equipeId}/documentos/{id}/status 200,400,401,403,404,409 com token",
+                "patch /api/plataforma/empresas/{id}/status 200,400,401,403,404 com token",
                 "patch /api/usuarios/{id}/senha 204,400,401,403,404,409 com token",
                 "patch /api/usuarios/{id}/status 200,400,401,403,404,409 com token",
                 "post /api/auth/esqueci-senha 204,400,429",
@@ -275,6 +279,17 @@ public sealed class RotasTests
         Assert.Equal(["periodoFim:string", "periodoInicio:string"], Campos("GerarRelatorio"));
         Assert.Equal(["periodoFim", "periodoInicio"], Obrigatorios("GerarRelatorio"));
         Assert.Equal(["Periodo"], Valores(esquemas.GetProperty("TipoRelatorio")));
+        Assert.Equal(
+            [
+                "cnpj:string", "consultasNoMes:integer", "criadoEm:string", "id:string", "nome:string",
+                "status:StatusOrganizacao", "totalDocumentos:integer", "totalUsuarios:integer",
+            ],
+            Campos("EmpresaDaPlataforma"));
+        Assert.Equal(["status"], Obrigatorios("MudarStatusDaEmpresa"));
+        Assert.Equal(
+            ["Ativa", "Suspensa"],
+            Valores(esquemas.GetProperty("MudarStatusDaEmpresa").GetProperty("properties")
+                .GetProperty("status")));
         string[] doTrecho =
         [
             "antes:array de string", "depois:array de string", "documentoId:string", "documentoTitulo:string",
@@ -312,20 +327,21 @@ public sealed class RotasTests
     [Fact]
     public async Task Documento_descreve_os_filtros_e_o_corpo_que_pode_faltar()
     {
-        var equipe = (await LerDocumentoAsync()).GetProperty("paths");
+        var rotas = (await LerDocumentoAsync()).GetProperty("paths");
 
-        Assert.Equal(["propostaPorId:string", "status:StatusDecisao"], Filtros("decisoes"));
-        Assert.Equal(["responsavelId:string", "status:StatusAcao"], Filtros("acoes"));
+        Assert.Equal(["propostaPorId:string", "status:StatusDecisao"], Filtros("equipes/{equipeId}/decisoes"));
+        Assert.Equal(["responsavelId:string", "status:StatusAcao"], Filtros("equipes/{equipeId}/acoes"));
+        Assert.Equal(["busca:string", "status:StatusOrganizacao"], Filtros("plataforma/empresas"));
         Assert.False(CorpoObrigatorio("aprovar"));
         Assert.True(CorpoObrigatorio("rejeitar"));
 
-        IEnumerable<string> Filtros(string lista) => equipe
-            .GetProperty($"/api/equipes/{{equipeId}}/{lista}").GetProperty("get")
+        IEnumerable<string> Filtros(string lista) => rotas
+            .GetProperty($"/api/{lista}").GetProperty("get")
             .GetProperty("parameters").EnumerateArray()
             .Where(p => p.GetProperty("in").GetString() == "query")
             .Select(p => $"{p.GetProperty("name").GetString()}:{Tipo(p.GetProperty("schema"))}").Order();
 
-        bool CorpoObrigatorio(string avaliacao) => equipe
+        bool CorpoObrigatorio(string avaliacao) => rotas
             .GetProperty($"/api/equipes/{{equipeId}}/decisoes/{{id}}/{avaliacao}").GetProperty("post")
             .GetProperty("requestBody").TryGetProperty("required", out var valor) && valor.GetBoolean();
     }

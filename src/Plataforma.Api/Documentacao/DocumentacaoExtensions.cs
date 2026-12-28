@@ -8,12 +8,14 @@ using Plataforma.Application.Acoes;
 using Plataforma.Application.Assistente;
 using Plataforma.Application.Decisoes;
 using Plataforma.Application.Documentos;
+using Plataforma.Application.Empresas;
 using Plataforma.Application.Equipes;
 using Plataforma.Application.Relatorios;
 using Plataforma.Application.Usuarios;
 using Plataforma.Domain.Acoes;
 using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
+using Plataforma.Domain.Organizacoes;
 
 namespace Plataforma.Api.Documentacao;
 
@@ -65,6 +67,7 @@ internal static class DocumentacaoExtensions
         nameof(CriarAcao),
         nameof(MudarStatusDaAcao),
         nameof(GerarRelatorio),
+        nameof(MudarStatusDaEmpresa),
     ];
 
     /// <summary>
@@ -86,6 +89,7 @@ internal static class DocumentacaoExtensions
         [(typeof(MudarStatusDaAcao), "status")] = typeof(StatusAcao),
         [(typeof(GerarRelatorio), "periodoInicio")] = typeof(DateOnly),
         [(typeof(GerarRelatorio), "periodoFim")] = typeof(DateOnly),
+        [(typeof(MudarStatusDaEmpresa), "status")] = typeof(StatusOrganizacao),
     };
 
     public static TBuilder ComErros<TBuilder>(this TBuilder rota, params int[] status)
