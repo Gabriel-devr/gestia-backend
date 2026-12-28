@@ -33,9 +33,11 @@ public sealed class Semeador(PlataformaDbContext banco, IRelogio relogio, string
             pessoas.ForEach(p => p.DefinirSenha(hash));
         }
 
-        await AcrescentarAsync(Empresas.CriarEquipes(datas), e => e.Id, cancelamento);
+        var equipes = Empresas.CriarEquipes(datas).ToList();
+        await AcrescentarAsync(equipes, e => e.Id, cancelamento);
         await AcrescentarAsync(
             Pessoas.CriarVinculos(datas), m => new { m.EquipeId, m.UsuarioId }, cancelamento);
+        await AcrescentarAsync(Acervo.Criar(equipes, datas), d => d.Id, cancelamento);
 
         // Um salvamento só: ou entra tudo, ou nada.
         return await banco.SaveChangesAsync(cancelamento);

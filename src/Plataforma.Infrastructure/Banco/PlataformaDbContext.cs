@@ -4,6 +4,7 @@ using Npgsql;
 using Plataforma.Application.Banco;
 using Plataforma.Application.Comum;
 using Plataforma.Domain.Auditoria;
+using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Organizacoes;
 using Plataforma.Domain.Usuarios;
@@ -15,6 +16,7 @@ public sealed class PlataformaDbContext(
     : DbContext(opcoes), IBanco
 {
     public const string Esquema = "gestia";
+    public const string EsquemaDeExtensoes = "extensions";
 
     public DbSet<Organizacao> Organizacoes => Set<Organizacao>();
 
@@ -27,6 +29,14 @@ public sealed class PlataformaDbContext(
     public DbSet<Equipe> Equipes => Set<Equipe>();
 
     public DbSet<MembroEquipe> MembrosEquipe => Set<MembroEquipe>();
+
+    public DbSet<Documento> Documentos => Set<Documento>();
+
+    public DbSet<TrechoDocumento> TrechosDocumento => Set<TrechoDocumento>();
+
+    public DbSet<BlocoBusca> BlocosBusca => Set<BlocoBusca>();
+
+    public DbSet<PerguntaSugerida> PerguntasSugeridas => Set<PerguntaSugerida>();
 
     public DbSet<LogAuditoria> LogsAuditoria => Set<LogAuditoria>();
 
@@ -81,6 +91,7 @@ public sealed class PlataformaDbContext(
     protected override void OnModelCreating(ModelBuilder modelo)
     {
         modelo.HasDefaultSchema(Esquema);
+        modelo.HasPostgresExtension(EsquemaDeExtensoes, "vector");
         modelo.ApplyConfigurationsFromAssembly(typeof(PlataformaDbContext).Assembly);
         FiltrarPorEmpresa(modelo);
     }
@@ -114,5 +125,16 @@ public sealed class PlataformaDbContext(
             Filtros.Organizacao, x => EmpresaId != null && x.OrganizacaoId == EmpresaId);
         modelo.Entity<MembroEquipe>().HasQueryFilter(
             Filtros.Organizacao, x => EmpresaId != null && x.Equipe.OrganizacaoId == EmpresaId);
+        modelo.Entity<Documento>().HasQueryFilter(
+            Filtros.Organizacao, x => EmpresaId != null && x.Equipe.OrganizacaoId == EmpresaId);
+        modelo.Entity<TrechoDocumento>().HasQueryFilter(
+            Filtros.Organizacao,
+            x => EmpresaId != null && x.Documento.Equipe.OrganizacaoId == EmpresaId);
+        modelo.Entity<BlocoBusca>().HasQueryFilter(
+            Filtros.Organizacao,
+            x => EmpresaId != null && x.Documento.Equipe.OrganizacaoId == EmpresaId);
+        modelo.Entity<PerguntaSugerida>().HasQueryFilter(
+            Filtros.Organizacao,
+            x => EmpresaId != null && x.Documento.Equipe.OrganizacaoId == EmpresaId);
     }
 }

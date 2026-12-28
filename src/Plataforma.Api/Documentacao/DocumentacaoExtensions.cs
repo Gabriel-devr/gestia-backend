@@ -4,8 +4,10 @@ using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 using Plataforma.Api.Erros;
 using Plataforma.Application.Acesso;
+using Plataforma.Application.Documentos;
 using Plataforma.Application.Equipes;
 using Plataforma.Application.Usuarios;
+using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 
 namespace Plataforma.Api.Documentacao;
@@ -22,6 +24,7 @@ internal static class DocumentacaoExtensions
         [typeof(Problema)] = Erro,
         [typeof(UsuarioLogado)] = "Usuario",
         [typeof(Membro)] = "MembroEquipe",
+        [typeof(DocumentoDaEquipe)] = "Documento",
     };
 
     /// <summary>
@@ -43,6 +46,7 @@ internal static class DocumentacaoExtensions
         nameof(CadastrarMembro),
         nameof(TrocarSenha),
         nameof(MudarSituacao),
+        nameof(MudarStatusDoDocumento),
     ];
 
     /// <summary>
@@ -55,6 +59,7 @@ internal static class DocumentacaoExtensions
         [(typeof(AdicionarMembro), "papel")] = typeof(PapelEquipe),
         [(typeof(CadastrarMembro), "equipeId")] = typeof(Guid),
         [(typeof(CadastrarMembro), "papel")] = typeof(PapelEquipe),
+        [(typeof(MudarStatusDoDocumento), "status")] = typeof(StatusEditavel),
     };
 
     public static TBuilder ComErros<TBuilder>(this TBuilder rota, params int[] status)
@@ -68,6 +73,60 @@ internal static class DocumentacaoExtensions
 
         return rota;
     }
+
+    /// <summary>
+    /// Descreve o formulário de envio de arquivo e dispensa o token antifalsificação: quem autentica o
+    /// pedido é o cabeçalho, que outro site não consegue mandar.
+    /// </summary>
+    public static RouteHandlerBuilder ComArquivo(this RouteHandlerBuilder rota) =>
+        rota.DisableAntiforgery().AddOpenApiOperationTransformer((operacao, contexto, _) =>
+        {
+            operacao.RequestBody = new OpenApiRequestBody
+            {
+                Required = true,
+                Content = new Dictionary<string, OpenApiMediaType>
+                {
+                    ["multipart/form-data"] = new()
+                    {
+                        Schema = new OpenApiSchema
+                        {
+                            Type = JsonSchemaType.Object,
+                            Required = new HashSet<string> { "arquivo", "titulo", "tipo" },
+                            Properties = new Dictionary<string, IOpenApiSchema>
+                            {
+                                ["arquivo"] = new OpenApiSchema
+                                {
+                                    Type = JsonSchemaType.String,
+                                    // A biblioteca ainda não tem este campo, que é como o OpenAPI 3.1 marca um arquivo.
+                                    Extensions = new Dictionary<string, IOpenApiExtension>
+                                    {
+                                        ["contentMediaType"] =
+                                            new JsonNodeExtension("application/octet-stream"),
+                                    },
+                                    Description = "PDF ou DOCX, de até 20 MB",
+                                },
+                                ["titulo"] = new OpenApiSchema
+                                {
+                                    Type = JsonSchemaType.String,
+                                    MaxLength = Documento.TamanhoTitulo,
+                                },
+                                ["tipo"] = new OpenApiSchemaReference(
+                                    nameof(TipoDocumento), contexto.Document),
+                            },
+                        },
+                        Encoding = new Dictionary<string, OpenApiEncoding>
+                        {
+                            ["arquivo"] = new()
+                            {
+                                ContentType =
+                                    $"{FormatoDeArquivo.Pdf.MimeType}, {FormatoDeArquivo.Docx.MimeType}",
+                            },
+                        },
+                    },
+                },
+            };
+            return Task.CompletedTask;
+        });
 
     public static IServiceCollection AddDocumentacao(this IServiceCollection services) =>
         services.AddOpenApi(o =>

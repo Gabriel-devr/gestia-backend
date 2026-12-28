@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Usuarios;
 
@@ -140,9 +138,7 @@ internal static class Pessoas
     /// <summary>"Fábio Moura" na Aurora vira <c>fabio.moura@aurora.com.br</c>.</summary>
     private static string EmailDe(string nome, string dominio)
     {
-        var semAcentos = nome.Normalize(NormalizationForm.FormD).Where(
-            c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark);
-        var usuario = string.Concat(semAcentos).ToLowerInvariant().Replace(' ', '.');
+        var usuario = Texto.SemAcentos(nome).Replace(' ', '.');
         return $"{usuario}@{dominio}.com.br";
     }
 

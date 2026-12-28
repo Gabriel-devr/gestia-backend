@@ -1,3 +1,4 @@
+using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Organizacoes;
 using Plataforma.Domain.Usuarios;
@@ -31,6 +32,14 @@ internal sealed record CamposAuditados(
                 nameof(MembroEquipe.Papel),
                 nameof(MembroEquipe.EntrouEm),
                 nameof(MembroEquipe.SaiuEm),
+            ]),
+            [typeof(Documento)] = new(
+            [
+                nameof(Documento.EquipeId),
+                nameof(Documento.Titulo),
+                nameof(Documento.Tipo),
+                nameof(Documento.Status),
+                nameof(Documento.SubstituiDocumentoId),
             ]),
         };
 }

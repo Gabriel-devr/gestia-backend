@@ -1,6 +1,7 @@
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using Plataforma.Application.Acesso;
+using Plataforma.Application.Documentos;
 using Plataforma.Application.Equipes;
 using Plataforma.Application.Usuarios;
 
@@ -19,6 +20,8 @@ public static class InjecaoDeDependencia
         services.AddSingleton<IValidator<CadastrarMembro>, ValidadorDeCadastrarMembro>();
         services.AddSingleton<IValidator<TrocarSenha>, ValidadorDeTrocarSenha>();
         services.AddSingleton<IValidator<MudarSituacao>, ValidadorDeMudarSituacao>();
+        services.AddSingleton<IValidator<EnvioDeDocumento>, ValidadorDeEnvio>();
+        services.AddSingleton<IValidator<MudarStatusDoDocumento>, ValidadorDeStatusDoDocumento>();
 
         services.AddSingleton<CacheDeSessoes>();
         services.AddSingleton<PedidosDeNovaSenha>();
@@ -44,6 +47,10 @@ public static class InjecaoDeDependencia
         services.AddScoped<CadastrarPessoa>();
         services.AddScoped<TrocarSenhaDeOutro>();
         services.AddScoped<AlterarSituacao>();
+
+        services.AddScoped<ConsultarDocumentos>();
+        services.AddScoped<ReceberDocumento>();
+        services.AddScoped<AlterarStatusDoDocumento>();
         return services;
     }
 }
