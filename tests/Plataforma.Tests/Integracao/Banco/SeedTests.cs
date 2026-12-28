@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -52,6 +53,40 @@ public sealed class SeedTests(ServidorDeTeste servidor, BancoDeTeste comum)
         Assert.Equal(
             PasswordVerificationResult.Success,
             new PasswordHasher<Usuario>().VerifyHashedPassword(marina, marina.SenhaHash, Senha));
+    }
+
+    /// <summary>O que as telas de equipes e de pessoas mostram na demonstração.</summary>
+    [Fact]
+    public async Task O_Admin_ve_as_equipes_e_as_pessoas_da_demonstracao()
+    {
+        await using var banco = await BancoDeTeste.CriarExclusivoAsync(servidor);
+        var (codigo, saida) = await SemearAsync(banco);
+        Assert.True(codigo == 0, saida);
+        await using var api = new ApiDeTeste(banco);
+        using var helena = ApiComBanco.ClienteDe(api);
+        var login = await helena.PostAsJsonAsync(
+            "/api/auth/login", new { email = "helena.prado@aurora.com.br", senha = Senha }, Cancelamento);
+        helena.DefaultRequestHeaders.Authorization = new(
+            "Bearer", (await login.LerCorpoAsync()).GetProperty("token").GetString());
+
+        var equipes = await (await helena.GetAsync("/api/equipes", Cancelamento)).LerCorpoAsync();
+        var pessoas = await (await helena.GetAsync("/api/usuarios", Cancelamento)).LerCorpoAsync();
+
+        Assert.Equal(
+            [
+                ("Compras", "Beatriz Lemos", 11),
+                ("Engenharia de Projetos", "André Sales", 23),
+                ("Jurídico", "Marina Couto", 8),
+            ],
+            equipes.EnumerateArray().Select(e => (
+                e.GetProperty("nome").GetString(),
+                e.GetProperty("diretores")[0].GetProperty("nome").GetString(),
+                e.GetProperty("totalMembros").GetInt32())));
+        Assert.Equal(42, pessoas.GetArrayLength());
+        Assert.Equal(
+            ["André", "Beatriz", "Bruno", "Camila", "Daniela", "Eduardo", "Fábio", "Helena"],
+            pessoas.EnumerateArray().Take(8)
+                .Select(p => p.GetProperty("nome").GetString()!.Split(' ')[0]));
     }
 
     [Fact]

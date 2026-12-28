@@ -16,13 +16,25 @@ public sealed class RotasTests
 
     private static readonly string[] Esperadas =
     [
+        $"DELETE /api/equipes/{{equipeId:guid}}/membros/{{usuarioId:guid}}: GestaoDaEquipe",
+        $"GET /api/equipes/{{equipeId:guid}}/membros: GestaoDaEquipe",
+        $"GET /api/equipes/{{equipeId:guid}}: GestaoDaEquipe",
+        $"GET /api/equipes: DirecaoOuAdmin",
         $"GET /api/me: Logado",
+        $"GET /api/usuarios/opcoes: DirecaoOuAdmin",
+        $"GET /api/usuarios: AdminDaEmpresa",
+        $"PATCH /api/usuarios/{{id:guid}}/senha: DaEmpresa",
+        $"PATCH /api/usuarios/{{id:guid}}/status: AdminDaEmpresa",
         $"POST /api/auth/esqueci-senha: {Publica}",
         $"POST /api/auth/login: {Publica}",
         $"POST /api/auth/redefinir-senha: {Publica}",
         $"POST /api/auth/renovar: {Publica}",
         $"POST /api/auth/sair: {Publica}",
         $"POST /api/empresas/cadastro: {Publica}",
+        $"POST /api/equipes/{{equipeId:guid}}/membros: GestaoDaEquipe",
+        $"POST /api/equipes: DirecaoOuAdmin",
+        $"POST /api/usuarios: DirecaoOuAdmin",
+        $"PUT /api/equipes/{{equipeId:guid}}: AdminDaEmpresa",
     ];
 
     [Theory]
@@ -60,13 +72,25 @@ public sealed class RotasTests
 
         Assert.Equal(
             [
+                "delete /api/equipes/{equipeId}/membros/{usuarioId} 204,401,403,404,409 com token",
+                "get /api/equipes 200,401,403 com token",
+                "get /api/equipes/{equipeId} 200,401,403,404 com token",
+                "get /api/equipes/{equipeId}/membros 200,401,403,404 com token",
                 "get /api/me 200,401 com token",
+                "get /api/usuarios 200,401,403 com token",
+                "get /api/usuarios/opcoes 200,401,403 com token",
+                "patch /api/usuarios/{id}/senha 204,400,401,403,404,409 com token",
+                "patch /api/usuarios/{id}/status 200,400,401,403,404,409 com token",
                 "post /api/auth/esqueci-senha 204,400,429",
                 "post /api/auth/login 200,400,401,403,429",
                 "post /api/auth/redefinir-senha 204,400,429",
                 "post /api/auth/renovar 200,401,429",
                 "post /api/auth/sair 204",
                 "post /api/empresas/cadastro 201,400,409,429",
+                "post /api/equipes 201,400,401,403,409 com token",
+                "post /api/equipes/{equipeId}/membros 201,400,401,403,404,409 com token",
+                "post /api/usuarios 201,400,401,403,404,409 com token",
+                "put /api/equipes/{equipeId} 200,400,401,403,404,409 com token",
             ],
             rotas.Order(StringComparer.Ordinal));
         Assert.Equal(
@@ -105,6 +129,20 @@ public sealed class RotasTests
                 "traceId:string",
             ],
             Campos("ProblemDetails"));
+        Assert.Equal(
+            [
+                "ativo:boolean", "email:string", "entrouEm:string", "nome:string",
+                "papel:PapelEquipe", "podeRedefinirSenha:boolean", "usuarioId:string",
+            ],
+            Campos("MembroEquipe"));
+        Assert.Equal(["descricao:string", "membros:array", "nome:string"], Campos("CriarEquipe"));
+        Assert.Equal(["ativo:boolean"], Campos("MudarSituacao"));
+        Assert.Equal(["Admin", "Usuario"], Valores(esquemas.GetProperty("PapelNaEmpresa")));
+        Assert.Equal(
+            ["Diretor", "Colaborador"],
+            Valores(esquemas.GetProperty("AdicionarMembro").GetProperty("properties")
+                .GetProperty("papel")));
+        Assert.Equal(["nome"], Obrigatorios("CriarEquipe"));
         Assert.Equal("string", Tipo(esquemas.GetProperty("PapelSistema")));
         Assert.Equal(["status", "title"], Obrigatorios("ProblemDetails"));
         Assert.Equal(["email", "senha"], Obrigatorios("Credenciais"));
@@ -112,6 +150,9 @@ public sealed class RotasTests
         IEnumerable<string> Campos(string nome) => esquemas.GetProperty(nome)
             .GetProperty("properties").EnumerateObject()
             .Select(p => $"{p.Name}:{Tipo(p.Value)}").Order(StringComparer.Ordinal);
+
+        static IEnumerable<string?> Valores(JsonElement esquema) =>
+            esquema.GetProperty("enum").EnumerateArray().Select(v => v.GetString());
 
         IEnumerable<string?> Obrigatorios(string nome) => esquemas.GetProperty(nome)
             .GetProperty("required").EnumerateArray().Select(r => r.GetString()).Order();
@@ -150,6 +191,8 @@ public sealed class RotasTests
         var acesso = rota.Metadata.GetMetadata<IAllowAnonymous>() is not null
             ? Publica
             : string.Join(" e ", politicas.DefaultIfEmpty("SEM POLÍTICA"));
-        return metodos.Select(m => $"{m} {rota.RoutePattern.RawText}: {acesso}");
+        // A raiz de um grupo vem com barra no fim, que não faz parte do endereço.
+        var endereco = rota.RoutePattern.RawText!.TrimEnd('/');
+        return metodos.Select(m => $"{m} {endereco}: {acesso}");
     }
 }
