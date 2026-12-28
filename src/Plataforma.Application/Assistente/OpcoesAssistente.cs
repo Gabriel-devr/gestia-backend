@@ -11,9 +11,14 @@ public sealed class OpcoesAssistente
     /// <summary>De quanto uma pergunta dispõe, somando todos os pedidos que ela faz.</summary>
     public TimeSpan Prazo { get; set; } = TimeSpan.FromSeconds(30);
 
+    /// <summary>Igual a <see cref="Prazo"/>, para um relatório, que é mais longo.</summary>
+    public TimeSpan PrazoDoRelatorio { get; set; } = TimeSpan.FromSeconds(90);
+
     /// <summary>Falso para toda pergunta ir ao modelo, o que serve para comparar modelos.</summary>
     public bool ReaproveitarRespostas { get; set; } = true;
 
     public bool Validas =>
-        LimiteDeDistancia is > 0 and <= 2 && Prazo > TimeSpan.Zero && Prazo <= TimeSpan.FromMinutes(5);
+        LimiteDeDistancia is > 0 and <= 2 && Serve(Prazo) && Serve(PrazoDoRelatorio);
+
+    private static bool Serve(TimeSpan prazo) => prazo > TimeSpan.Zero && prazo <= TimeSpan.FromMinutes(5);
 }

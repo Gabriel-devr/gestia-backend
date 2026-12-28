@@ -166,6 +166,10 @@ internal static class Conversas
             datas.Instante("2026-12-14", 9, 15), 404, 405),
     ];
 
+    /// <summary>O que o trecho sustenta em um texto.</summary>
+    public static string Afirmacao(Guid trechoId) =>
+        Citados.Single(c => Ids.De(c.Numero) == trechoId).Afirmacao;
+
     private static Consulta Perguntada(
         int numero, string pergunta, DateTimeOffset em, params int[] citados) => new(
             Ids.Equipe.Compras,

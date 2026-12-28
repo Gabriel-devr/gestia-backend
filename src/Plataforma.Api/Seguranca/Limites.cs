@@ -24,9 +24,14 @@ public sealed class OpcoesLimites
     /// <summary>Ao assistente, por pessoa.</summary>
     public int Pergunta { get; set; } = 10;
 
+    /// <summary>Gerados por pessoa.</summary>
+    public int Relatorio { get; set; } = 3;
+
     public bool Validas =>
-        new[] { Login, LoginPorEmail, Cadastro, EsqueciSenha, RedefinirSenha, Renovar, Pergunta }
-            .All(limite => limite > 0);
+        new[]
+        {
+            Login, LoginPorEmail, Cadastro, EsqueciSenha, RedefinirSenha, Renovar, Pergunta, Relatorio,
+        }.All(limite => limite > 0);
 }
 
 /// <summary>
@@ -41,6 +46,7 @@ public static class Limites
     public const string RedefinirSenha = "redefinir-senha";
     public const string Renovar = "renovar";
     public const string Pergunta = "pergunta";
+    public const string Relatorio = "relatorio";
 
     private static readonly TimeSpan Janela = TimeSpan.FromMinutes(1);
 
@@ -58,6 +64,7 @@ public static class Limites
         PorIp(RedefinirSenha, o => o.RedefinirSenha);
         PorIp(Renovar, o => o.Renovar);
         PorPessoa(Pergunta, o => o.Pergunta);
+        PorPessoa(Relatorio, o => o.Relatorio);
 
         void PorIp(string nome, Func<OpcoesLimites, int> limite) =>
             opcoes.AddPolicy(nome, http => Contar(

@@ -11,6 +11,7 @@ using Plataforma.Domain.Decisoes;
 using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Organizacoes;
+using Plataforma.Domain.Relatorios;
 using Plataforma.Domain.Usuarios;
 
 namespace Plataforma.Infrastructure.Auditoria;
@@ -81,6 +82,7 @@ internal sealed class InterceptorDeAuditoria(
             Documento d => ((Guid?)EmpresaDaEquipe(banco, d.EquipeId), d.Id),
             Decisao d => ((Guid?)EmpresaDaEquipe(banco, d.EquipeId), d.Id),
             Acao a => ((Guid?)EmpresaDaEquipe(banco, a.EquipeId), a.Id),
+            Relatorio r => ((Guid?)EmpresaDaEquipe(banco, r.EquipeId), r.Id),
             _ => throw new InvalidOperationException(
                 $"A auditoria não sabe de que empresa é {entrada.Metadata.ClrType.Name}."),
         };

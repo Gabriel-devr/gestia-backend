@@ -14,7 +14,11 @@ public sealed class OpcoesGemini
 
     public TimeSpan PrazoDoEmbedding { get; set; } = TimeSpan.FromSeconds(30);
 
-    public TimeSpan PrazoDoChat { get; set; } = TimeSpan.FromSeconds(60);
+    /// <summary>Quem pede pode ter um prazo menor. Este não pode cortar o de um relatório.</summary>
+    public TimeSpan PrazoDoChat { get; set; } = TimeSpan.FromSeconds(90);
+
+    /// <summary>Um documento é de um worker só por alguns minutos, e o pedido precisa caber neles.</summary>
+    public bool PrazoDoChatValido => PrazoDoChat > TimeSpan.Zero && PrazoDoChat <= TimeSpan.FromMinutes(5);
 
     /// <summary>Sem https, a chave e os documentos passariam abertos pela rede.</summary>
     public bool UrlValida =>

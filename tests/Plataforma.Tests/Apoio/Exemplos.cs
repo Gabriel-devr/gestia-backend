@@ -4,6 +4,7 @@ using Plataforma.Domain.Decisoes;
 using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Organizacoes;
+using Plataforma.Domain.Relatorios;
 using Plataforma.Domain.Usuarios;
 
 namespace Plataforma.Tests.Apoio;
@@ -56,6 +57,12 @@ public static class Exemplos
         Guid? decisaoId = null) =>
         new(equipeId, decisaoId, titulo, null, responsavelId, criadaPorId,
             prazo ?? new DateOnly(2099, 1, 1), Agora);
+
+    /// <summary>De um dia só, o de <see cref="Agora"/>.</summary>
+    public static Relatorio Relatorio(
+        Guid equipeId, Guid geradoPorId, DateTimeOffset? em = null, params IEnumerable<TrechoDocumento> fontes) =>
+        new(equipeId, geradoPorId, new(2026, 12, 22), new(2026, 12, 22), new(1, 2, 3, 4, 5, 6, 7),
+            "## Decisões", fontes.Select(t => t.Id), em ?? Agora);
 
     /// <summary>Aponta para um eixo só. Dois eixos diferentes ficam à distância 1.</summary>
     public static float[] Vetor(int eixo)

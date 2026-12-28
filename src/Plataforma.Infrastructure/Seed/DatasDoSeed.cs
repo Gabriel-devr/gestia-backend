@@ -32,9 +32,10 @@ internal sealed class DatasDoSeed(IRelogio relogio)
     private DateOnly Trazer(DateOnly dia) =>
         relogio.Hoje.AddDays(dia.DayNumber - HojeNosExemplos.DayNumber);
 
-    private DateTimeOffset Instante(DateOnly trazido, int hora, int minuto)
+    /// <summary>O mesmo, para um dia que já é do calendário de hoje.</summary>
+    public DateTimeOffset Instante(DateOnly dia, int hora, int minuto)
     {
-        var instante = relogio.Periodo(trazido, trazido).Inicio.AddHours(hora).AddMinutes(minuto);
+        var instante = relogio.Periodo(dia, dia).Inicio.AddHours(hora).AddMinutes(minuto);
         return instante < _agora ? instante : _agora;
     }
 }

@@ -45,6 +45,7 @@ api.MapAssistente();
 api.MapDecisoes();
 api.MapAcoes();
 api.MapPaineis();
+api.MapRelatorios();
 
 if (app.Environment.IsDevelopment())
 {

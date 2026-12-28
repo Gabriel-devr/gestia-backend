@@ -1,13 +1,14 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Plataforma.Application.Comum;
 using Plataforma.Infrastructure.Seed;
 using Plataforma.Tests.Apoio;
 
 namespace Plataforma.Tests.Integracao.Decisoes;
 
-/// <summary>Da pergunta à ação, com as pessoas da demonstração. Cada teste mexe no que é só dele.</summary>
+/// <summary>Da pergunta ao relatório, com as pessoas da demonstração. Cada teste mexe no que é só dele.</summary>
 public sealed class FluxoTests(ApiDaDemonstracao api) : IClassFixture<ApiDaDemonstracao>
 {
     private const string Beatriz = "beatriz.lemos";
@@ -21,7 +22,7 @@ public sealed class FluxoTests(ApiDaDemonstracao api) : IClassFixture<ApiDaDemon
     private readonly IRelogio _relogio = api.Api.Services.GetRequiredService<IRelogio>();
 
     [Fact]
-    public async Task Da_pergunta_a_acao_concluida()
+    public async Task Da_pergunta_ao_relatorio()
     {
         var consulta = await (await PostarAsync(
                 Rafael, $"{Compras}/consultas", new { pergunta = "Quem aprova um aditivo de contrato?" }))
@@ -58,6 +59,72 @@ public sealed class FluxoTests(ApiDaDemonstracao api) : IClassFixture<ApiDaDemon
         var concluida = await (await MudarStatusAsync(
             Rafael, acao.GetProperty("id").GetGuid(), "Concluida")).LerCorpoAsync();
         Assert.NotEqual(JsonValueKind.Null, concluida.GetProperty("concluidaEm").ValueKind);
+
+        api.Api.Ia.NoLlm = _ => Task.FromResult(JsonSerializer.Serialize(new
+        {
+            decisoes = "O gestor aprova aditivos menores. [1]",
+            acoes = "Foi concluído: atualizar o cartaz do balcão.",
+            documentos = "",
+        }));
+        var relatorio = await (await PostarAsync(
+                Beatriz,
+                $"{Compras}/relatorios",
+                new { periodoInicio = _relogio.Hoje.AddDays(-1), periodoFim = _relogio.Hoje }))
+            .LerCorpoAsync(HttpStatusCode.Created);
+        Assert.Contains(
+            "atualizar o cartaz do balcão", relatorio.GetProperty("conteudoMarkdown").GetString());
+        Assert.Contains(
+            relatorio.GetProperty("fontes")[0].GetProperty("trechoId").GetGuid(), fontes);
+        Assert.Equal(1, relatorio.GetProperty("numeros").GetProperty("acoesConcluidas").GetInt32());
+    }
+
+    /// <summary>O dia 1º de dezembro dos exemplos fica 21 dias antes do "hoje" deles.</summary>
+    [Fact]
+    public async Task Relatorio_do_Juridico_conta_o_mes_dos_exemplos()
+    {
+        api.Api.Ia.NoLlm = _ => Task.FromResult(
+            """{ "decisoes": "A equipe tratou de contratos.", "acoes": "", "documentos": "" }""");
+
+        var relatorio = await (await PostarAsync(
+                Marina,
+                $"{Juridico}/relatorios",
+                new { periodoInicio = _relogio.Hoje.AddDays(-21), periodoFim = _relogio.Hoje }))
+            .LerCorpoAsync(HttpStatusCode.Created);
+
+        Assert.Equal(
+            """
+            {"decisoesPropostas":6,"decisoesAprovadas":3,"decisoesAguardando":3,"acoes":7,"acoesConcluidas":1,"acoesAtrasadas":2,"documentosEnviados":2}
+            """,
+            relatorio.GetProperty("numeros").GetRawText());
+    }
+
+    /// <summary>O modelo pode levar mais de um minuto. Até lá, o banco fica livre.</summary>
+    [Fact]
+    public async Task Nenhuma_transacao_fica_aberta_enquanto_o_modelo_escreve_o_relatorio()
+    {
+        object? abertas = null;
+        api.Api.Ia.NoLlm = async parar =>
+        {
+            // O banco é só desta classe, e os testes dela não rodam juntos.
+            await using var conexao = await api.Banco.ConectarAsync(comoDono: true);
+            await using var comando = new NpgsqlCommand(
+                """
+                SELECT count(*) FROM pg_stat_activity
+                WHERE datname = current_database() AND pid <> pg_backend_pid() AND xact_start IS NOT NULL
+                  AND backend_type = 'client backend'
+                """,
+                conexao);
+            abertas = await comando.ExecuteScalarAsync(parar);
+            return """{ "decisoes": "A equipe tratou de contratos.", "acoes": "", "documentos": "" }""";
+        };
+
+        await (await PostarAsync(
+                Marina,
+                $"{Juridico}/relatorios",
+                new { periodoInicio = _relogio.Hoje.AddDays(-21), periodoFim = _relogio.Hoje }))
+            .LerCorpoAsync(HttpStatusCode.Created);
+
+        Assert.Equal(0L, abertas);
     }
 
     [Fact]

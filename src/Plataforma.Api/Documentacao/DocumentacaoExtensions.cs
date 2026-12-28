@@ -9,6 +9,7 @@ using Plataforma.Application.Assistente;
 using Plataforma.Application.Decisoes;
 using Plataforma.Application.Documentos;
 using Plataforma.Application.Equipes;
+using Plataforma.Application.Relatorios;
 using Plataforma.Application.Usuarios;
 using Plataforma.Domain.Acoes;
 using Plataforma.Domain.Documentos;
@@ -32,6 +33,9 @@ internal static class DocumentacaoExtensions
         [typeof(ConsultaDaEquipe)] = "Consulta",
         [typeof(DecisaoDaEquipe)] = "Decisao",
         [typeof(AcaoDaEquipe)] = "Acao",
+        [typeof(RelatorioDaEquipe)] = "Relatorio",
+        [typeof(ResumoDeRelatorio)] = "RelatorioResumo",
+        [typeof(NumerosDoRelatorio)] = "NumerosDoPeriodo",
     };
 
     /// <summary>
@@ -60,6 +64,7 @@ internal static class DocumentacaoExtensions
         nameof(RejeitarDecisao),
         nameof(CriarAcao),
         nameof(MudarStatusDaAcao),
+        nameof(GerarRelatorio),
     ];
 
     /// <summary>
@@ -79,6 +84,8 @@ internal static class DocumentacaoExtensions
         [(typeof(CriarAcao), "prazo")] = typeof(DateOnly),
         [(typeof(CriarAcao), "decisaoId")] = typeof(Guid),
         [(typeof(MudarStatusDaAcao), "status")] = typeof(StatusAcao),
+        [(typeof(GerarRelatorio), "periodoInicio")] = typeof(DateOnly),
+        [(typeof(GerarRelatorio), "periodoFim")] = typeof(DateOnly),
     };
 
     public static TBuilder ComErros<TBuilder>(this TBuilder rota, params int[] status)

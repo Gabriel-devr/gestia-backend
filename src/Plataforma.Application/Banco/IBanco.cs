@@ -1,11 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Plataforma.Domain.Acoes;
 using Plataforma.Domain.Consultas;
 using Plataforma.Domain.Decisoes;
 using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Organizacoes;
+using Plataforma.Domain.Relatorios;
 using Plataforma.Domain.Usuarios;
 
 namespace Plataforma.Application.Banco;
@@ -42,8 +44,16 @@ public interface IBanco
 
     DbSet<Acao> Acoes { get; }
 
+    DbSet<Relatorio> Relatorios { get; }
+
     /// <summary>Para abrir transações.</summary>
     DatabaseFacade Database { get; }
+
+    /// <summary>
+    /// Até o fim da transação, todas as consultas veem o banco no mesmo instante, sem travar nada: uma
+    /// contagem e a lista do que foi contado não discordam.
+    /// </summary>
+    Task<IDbContextTransaction> AbrirLeituraAsync(CancellationToken cancelamento);
 
     /// <exception cref="RegistroRepetidoException">Um índice único recusou a gravação.</exception>
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

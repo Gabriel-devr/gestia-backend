@@ -9,6 +9,7 @@ using Plataforma.Application.Equipes;
 using Plataforma.Application.Fontes;
 using Plataforma.Application.Indexacao;
 using Plataforma.Application.Paineis;
+using Plataforma.Application.Relatorios;
 using Plataforma.Application.Usuarios;
 
 namespace Plataforma.Application;
@@ -82,6 +83,11 @@ public static class InjecaoDeDependencia
         services.AddScoped<AbrirAcao>();
         services.AddScoped<AlterarStatusDaAcao>();
         services.AddScoped<MontarPaineis>();
+
+        services.AddScoped<ConsultarRelatorios>();
+        services.AddScoped<LerPeriodo>();
+        services.AddScoped<RedigirRelatorio>();
+        services.AddScoped<MontarRelatorio>();
         return services;
     }
 }

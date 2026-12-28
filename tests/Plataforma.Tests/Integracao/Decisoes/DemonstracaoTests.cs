@@ -73,6 +73,40 @@ public sealed class DemonstracaoTests(ApiDaDemonstracao api) : IClassFixture<Api
         Assert.Equal([Ids.De(302)], IdsDe(painel.GetProperty("documentosComErro")));
     }
 
+    /// <summary>Os números e o texto do seed, conferidos com uma conta feita no banco.</summary>
+    [Fact]
+    public async Task Juridico_tem_quatro_relatorios_com_os_numeros_do_banco()
+    {
+        var lista = await ListarAsync("marina.couto", $"/api/equipes/{Ids.Equipe.Juridico}/relatorios");
+
+        Assert.Equal(4, lista.Count);
+        Assert.Equal(
+            lista.Select(r => r.GetProperty("criadoEm").GetString()).OrderDescending(),
+            lista.Select(r => r.GetProperty("criadoEm").GetString()));
+        var doMesPassado = lista.Single(r => r.GetProperty("id").GetGuid() == Ids.De(801));
+        var mes = new DateOnly(_relogio.Hoje.Year, _relogio.Hoje.Month, 1);
+        Assert.Equal($"{mes.AddMonths(-1):yyyy-MM-dd}", doMesPassado.GetProperty("periodoInicio").GetString());
+        Assert.Equal($"{mes.AddDays(-1):yyyy-MM-dd}", doMesPassado.GetProperty("periodoFim").GetString());
+        foreach (var resumo in lista)
+        {
+            var relatorio = await LerAsync(
+                "marina.couto",
+                $"/api/equipes/{Ids.Equipe.Juridico}/relatorios/{resumo.GetProperty("id").GetGuid()}");
+            var texto = relatorio.GetProperty("conteudoMarkdown").GetString()!;
+            Assert.StartsWith("## Decisões\n\nA equipe propôs ", texto);
+            var fontes = relatorio.GetProperty("fontes").GetArrayLength();
+            Assert.All(Enumerable.Range(1, fontes), n => Assert.Contains($"[{n}]", texto));
+            Assert.DoesNotContain($"[{fontes + 1}]", texto);
+            var periodo = _relogio.Periodo(
+                resumo.GetProperty("periodoInicio").Deserialize<DateOnly>(),
+                resumo.GetProperty("periodoFim").Deserialize<DateOnly>());
+            Assert.Equal(
+                await Contagens.LerAsync(
+                    api.Banco, Ids.Equipe.Juridico, periodo.Inicio, periodo.Fim, _relogio.Hoje),
+                relatorio.GetProperty("numeros").GetRawText());
+        }
+    }
+
     [Fact]
     public async Task Painel_do_Admin_bate_com_o_banco()
     {
