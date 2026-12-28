@@ -1,4 +1,6 @@
 using Plataforma.Application.Comum;
+using Plataforma.Domain.Acoes;
+using Plataforma.Domain.Decisoes;
 using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Usuarios;
@@ -72,6 +74,35 @@ public sealed class DominioTests
 
         Assert.Equal((StatusDocumento.Vigente, depois), (indexado.Status, indexado.IndexadoEm));
         Assert.Equal((StatusDocumento.Vigente, null), (naFila.Status, naFila.IndexadoEm));
+    }
+
+    [Fact]
+    public void Decisao_e_avaliada_uma_vez_e_nunca_por_quem_propos()
+    {
+        var (autor, diretor) = (Guid.NewGuid(), Guid.NewGuid());
+        var decisao = Exemplos.Decisao(Guid.NewGuid(), autor);
+
+        Assert.Throws<InvalidOperationException>(() => decisao.Aprovar(autor, null, Exemplos.Agora));
+        Assert.Throws<ArgumentException>(() => decisao.Rejeitar(diretor, " ", Exemplos.Agora));
+        Assert.Equal(StatusDecisao.AguardandoAprovacao, decisao.Status);
+        decisao.Aprovar(diretor, "  ", Exemplos.Agora);
+
+        Assert.Equal((StatusDecisao.Aprovada, null), (decisao.Status, decisao.ComentarioAvaliacao));
+        Assert.Throws<InvalidOperationException>(
+            () => decisao.Rejeitar(diretor, "Motivo", Exemplos.Agora));
+    }
+
+    [Fact]
+    public void Repetir_o_status_da_acao_nao_muda_a_data_de_conclusao()
+    {
+        var acao = Exemplos.Acao(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+
+        acao.MudarStatus(StatusAcao.Concluida, Exemplos.Agora);
+        acao.MudarStatus(StatusAcao.Concluida, Exemplos.Agora.AddDays(1));
+        Assert.Equal(Exemplos.Agora, acao.ConcluidaEm);
+        acao.MudarStatus(StatusAcao.Aberta, Exemplos.Agora.AddDays(2));
+
+        Assert.Null(acao.ConcluidaEm);
     }
 
     [Fact]

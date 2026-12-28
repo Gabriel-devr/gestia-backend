@@ -75,6 +75,17 @@ public sealed class AcessoPorEquipeTests(ApiComBanco api) : IClassFixture<ApiCom
     [InlineData("GET", "/equipes/{equipe}/consultas/sugestoes", 200, 200, 403, 200, 404)]
     [InlineData("GET", "/equipes/{equipe}/consultas/trechos-citados", 200, 200, 403, 200, 404)]
     [InlineData("GET", "/equipes/{equipe}/consultas/{documento}", 404, 404, 403, 404, 404)]
+    [InlineData("GET", "/equipes/{equipe}/decisoes", 200, 200, 403, 200, 404)]
+    [InlineData("POST", "/equipes/{equipe}/decisoes", 403, 400, 403, 400, 404)]
+    [InlineData("GET", "/equipes/{equipe}/decisoes/{decisao}", 200, 200, 403, 200, 404)]
+    [InlineData("POST", "/equipes/{equipe}/decisoes/{decisao}/aprovar", 403, 200, 403, 403, 404)]
+    [InlineData("POST", "/equipes/{equipe}/decisoes/{decisao}/rejeitar", 403, 400, 403, 403, 404)]
+    [InlineData("GET", "/equipes/{equipe}/acoes", 200, 200, 403, 200, 404)]
+    [InlineData("POST", "/equipes/{equipe}/acoes", 403, 400, 403, 403, 404)]
+    [InlineData("PATCH", "/equipes/{equipe}/acoes/{acao}/status", 403, 400, 403, 400, 404)]
+    [InlineData("GET", "/equipes/{equipe}/painel", 403, 200, 403, 403, 404)]
+    [InlineData("GET", "/acoes/minhas", 200, 200, 200, 200, 200)]
+    [InlineData("GET", "/empresa/painel", 200, 403, 403, 403, 200)]
     [InlineData("GET", "/usuarios", 200, 403, 403, 403, 200)]
     [InlineData("GET", "/usuarios/opcoes", 200, 200, 200, 403, 200)]
     [InlineData("POST", "/usuarios", 400, 400, 400, 403, 400)]
@@ -94,6 +105,8 @@ public sealed class AcessoPorEquipeTests(ApiComBanco api) : IClassFixture<ApiCom
             .Replace("{equipe}", $"{elenco.Equipe}", StringComparison.Ordinal)
             .Replace("{diretor}", $"{elenco.DiretorId}", StringComparison.Ordinal)
             .Replace("{documento}", $"{elenco.DocumentoId}", StringComparison.Ordinal)
+            .Replace("{decisao}", $"{elenco.DecisaoId}", StringComparison.Ordinal)
+            .Replace("{acao}", $"{elenco.AcaoId}", StringComparison.Ordinal)
             .Replace("{colega}", $"{elenco.ColegaId}", StringComparison.Ordinal);
 
         Assert.Equal(
@@ -127,7 +140,7 @@ public sealed class AcessoPorEquipeTests(ApiComBanco api) : IClassFixture<ApiCom
                 .All(a => !foraDaEmpresa.Contains(a.Policy)))
             .ToList();
 
-        Assert.True(rotas.Count >= 22);
+        Assert.True(rotas.Count >= 33);
         foreach (var rota in rotas)
         {
             // Um id que existe, para um 404 não se passar por recusa.
@@ -173,9 +186,15 @@ public sealed class AcessoPorEquipeTests(ApiComBanco api) : IClassFixture<ApiCom
             (colega, PapelEquipe.Colaborador));
         await empresa.EquipeAsync("Jurídico", (outro, PapelEquipe.Diretor));
         var documento = await empresa.DocumentoAsync(equipe, diretor);
+        // Ambas do Colaborador: assim, o Diretor pode avaliar a decisão, e os dois podem mudar a ação.
+        var decisao = Exemplos.Decisao(equipe, colaborador.Id);
+        var acao = Exemplos.Acao(equipe, colaborador.Id, diretor.Id);
+        await api.Banco.GravarComEmpresaAsync(empresa.Id, decisao, acao);
         return new Elenco(
             equipe,
             documento.Id,
+            decisao.Id,
+            acao.Id,
             diretor.Id,
             colega.Id,
             await TokenAsync(await api.CriarPessoaAsync(PapelSistema.SuperAdmin)),
@@ -191,6 +210,8 @@ public sealed class AcessoPorEquipeTests(ApiComBanco api) : IClassFixture<ApiCom
     private sealed record Elenco(
         Guid Equipe,
         Guid DocumentoId,
+        Guid DecisaoId,
+        Guid AcaoId,
         Guid DiretorId,
         Guid ColegaId,
         string SuperAdmin,
