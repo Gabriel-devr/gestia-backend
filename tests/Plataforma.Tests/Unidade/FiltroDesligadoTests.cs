@@ -31,7 +31,7 @@ public sealed class FiltroDesligadoTests
                 // Fila de indexação, uma só para todas as empresas.
                 ("Plataforma.Infrastructure/Indexacao/FilaDeIndexacao.cs", 1),
                 // Dados de demonstração de várias empresas.
-                ("Plataforma.Infrastructure/Seed/Semeador.cs", 3),
+                ("Plataforma.Infrastructure/Seed/Semeador.cs", 4),
             ],
             Contar("IgnoreQueryFilters("));
     }
@@ -42,8 +42,8 @@ public sealed class FiltroDesligadoTests
     {
         Assert.Equal(
             [
-                // Travas por id, que não devolvem dados.
-                ("Plataforma.Infrastructure/Banco/PlataformaDbContext.cs", 3),
+                // Travas por id. A dos documentos repete a empresa no comando.
+                ("Plataforma.Infrastructure/Banco/PlataformaDbContext.cs", 4),
                 // O worker pega o próximo documento de qualquer empresa e só então define a do escopo.
                 ("Plataforma.Infrastructure/Indexacao/FilaDeIndexacao.cs", 1),
             ],

@@ -75,10 +75,10 @@ public sealed class WorkerTests(ApiDeIndexacao api) : IClassFixture<ApiDeIndexac
         Assert.Equal(HttpStatusCode.OK, (await cliente.GetAsync("/health", Cancelamento)).StatusCode);
 
         await comWorker.Log.EsperarAsync("O modelo modelo-de-embedding do Gemini não respondeu bem: Configuracao. Enquanto isso durar, nenhum "
-                + "documento novo é indexado.");
+                + "documento novo é indexado e o assistente não responde.");
         await comWorker.Log.EsperarAsync(
-            "O modelo modelo-de-chat do Gemini não respondeu bem: Configuracao. Enquanto isso durar, os "
-                + "documentos são indexados sem perguntas sugeridas.");
+            "O modelo modelo-de-chat do Gemini não respondeu bem: Configuracao. Enquanto isso durar, o "
+                + "assistente não responde e os documentos são indexados sem perguntas sugeridas.");
         await comWorker.Log.EsperarAsync($"Documento {segundo.Id} indexado.");
         await primeiro.ConferirAsync(StatusIndexacao.Indexado, 1);
     }

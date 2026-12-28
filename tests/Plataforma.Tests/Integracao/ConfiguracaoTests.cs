@@ -39,6 +39,9 @@ public sealed class ConfiguracaoTests
     [InlineData("Testes", "Indexacao:PaginasDoPdf", "0", "Indexacao__")]
     [InlineData("Testes", "Indexacao:PedidosPorMinuto", "0", "Indexacao__")]
     [InlineData("Testes", "Indexacao:TempoDeExtracao", "00:05:01", "Indexacao__")]
+    [InlineData("Testes", "Limites:Pergunta", "0", "Limites__")]
+    [InlineData("Testes", "Assistente:LimiteDeDistancia", "0", "Assistente__")]
+    [InlineData("Testes", "Assistente:Prazo", "00:00:00", "Assistente__")]
     [InlineData("Production", "Proxy:Segredo", " ", "Proxy__Segredo")]
     public async Task Valor_invalido_impede_a_inicializacao_e_diz_a_variavel(
         string ambiente, string chave, string valor, string variavel)

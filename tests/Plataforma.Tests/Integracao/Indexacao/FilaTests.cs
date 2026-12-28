@@ -303,11 +303,26 @@ public sealed class FilaTests(ApiDeIndexacao api) : IClassFixture<ApiDeIndexacao
             l => l.Contains("sigiloso") || l.Contains("fornecedor entrega o material"));
     }
 
+    [Fact]
+    public async Task Recusa_passageira_nao_deixa_o_documento_sem_perguntas()
+    {
+        var item = await api.EnfileirarAsync();
+        api.Api.Ia.NoLlm = _ => api.Api.Ia.Pedidos.Count == 1
+            ? throw new IaException(MotivoDaIa.Indisponivel)
+            : Task.FromResult(IaFalsa.DuasPerguntas);
+
+        Assert.True(await api.NovoWorker().ExecutarAsync(Cancelamento));
+
+        Assert.Equal(2, (await item.ContarAsync()).Perguntas);
+        Assert.Equal(2, api.Api.Ia.Pedidos.Count);
+    }
+
     [Theory]
     [InlineData(MotivoDaIa.Indisponivel)]
     [InlineData(MotivoDaIa.TempoEsgotado)]
     [InlineData(MotivoDaIa.Configuracao)]
     [InlineData(MotivoDaIa.PedidoRecusado)]
+    [InlineData(MotivoDaIa.RespostaInvalida)]
     public async Task Sem_as_perguntas_o_documento_e_indexado_do_mesmo_jeito(MotivoDaIa motivo)
     {
         var item = await api.EnfileirarAsync();

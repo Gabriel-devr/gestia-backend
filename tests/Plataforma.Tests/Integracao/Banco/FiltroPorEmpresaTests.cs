@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Plataforma.Application.Banco;
+using Plataforma.Domain.Consultas;
 using Plataforma.Domain.Documentos;
 using Plataforma.Domain.Equipes;
 using Plataforma.Domain.Organizacoes;
@@ -72,6 +73,13 @@ public sealed class FiltroPorEmpresaTests(BancoDeTeste banco)
             _uma.Id,
             await lido.PerguntasSugeridas
                 .Select(p => p.Documento.Equipe.OrganizacaoId).SingleAsync(Cancelamento));
+        Assert.Equal(
+            _uma.Id,
+            await lido.Consultas.Select(c => c.Equipe.OrganizacaoId).SingleAsync(Cancelamento));
+        Assert.Equal(
+            _uma.Id,
+            await lido.CitacoesConsulta
+                .Select(c => c.Consulta.Equipe.OrganizacaoId).SingleAsync(Cancelamento));
         Assert.All(
             await lido.LogsAuditoria.ToListAsync(Cancelamento),
             l => Assert.Equal(_uma.Id, l.OrganizacaoId));
@@ -93,15 +101,17 @@ public sealed class FiltroPorEmpresaTests(BancoDeTeste banco)
     {
         var (equipe, pessoa) = (Exemplos.Equipe(empresa), Exemplos.Pessoa(empresa));
         var documento = Exemplos.Documento(equipe, pessoa);
+        var trecho = new TrechoDocumento(documento, 1, 1, null, "Texto", false, Exemplos.Agora);
         return
         [
             empresa, equipe, pessoa,
             new MembroEquipe(equipe.Id, pessoa.Id, PapelEquipe.Diretor, Exemplos.Agora),
             .. TokensDe(pessoa),
             documento,
-            new TrechoDocumento(documento, 1, 1, null, "Texto", false, Exemplos.Agora),
+            trecho,
             Exemplos.Bloco(documento),
             new PerguntaSugerida(documento, "Pergunta?", Exemplos.Agora),
+            new Consulta(equipe.Id, pessoa.Id, "Pergunta?", "Texto [1]", [trecho.Id], Exemplos.Agora),
         ];
     }
 
@@ -128,6 +138,8 @@ public sealed class FiltroPorEmpresaTests(BancoDeTeste banco)
             await Contar(banco.TrechosDocumento),
             await Contar(banco.BlocosBusca),
             await Contar(banco.PerguntasSugeridas),
+            await Contar(banco.Consultas),
+            await Contar(banco.CitacoesConsulta),
             await Contar(banco.LogsAuditoria),
         ];
 

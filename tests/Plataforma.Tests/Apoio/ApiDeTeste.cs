@@ -51,7 +51,7 @@ public sealed class ApiDeTeste : WebApplicationFactory<Program>
     // Os pedidos dos testes não têm IP e cairiam todos no mesmo limite.
     private static readonly (string, string?)[] SemLimites =
     [
-        .. new[] { "Login", "LoginPorEmail", "Cadastro", "EsqueciSenha", "RedefinirSenha", "Renovar" }
+        .. new[] { "Login", "LoginPorEmail", "Cadastro", "EsqueciSenha", "RedefinirSenha", "Renovar", "Pergunta" }
             .Select(l => ($"Limites:{l}", (string?)"100000")),
     ];
 

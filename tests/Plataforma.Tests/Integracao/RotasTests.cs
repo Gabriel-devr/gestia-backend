@@ -17,6 +17,10 @@ public sealed class RotasTests
     private static readonly string[] Esperadas =
     [
         $"DELETE /api/equipes/{{equipeId:guid}}/membros/{{usuarioId:guid}}: GestaoDaEquipe",
+        $"GET /api/equipes/{{equipeId:guid}}/consultas/sugestoes: LeituraDaEquipe",
+        $"GET /api/equipes/{{equipeId:guid}}/consultas/trechos-citados: LeituraDaEquipe",
+        $"GET /api/equipes/{{equipeId:guid}}/consultas/{{id:guid}}: LeituraDaEquipe",
+        $"GET /api/equipes/{{equipeId:guid}}/consultas: LeituraDaEquipe",
         $"GET /api/equipes/{{equipeId:guid}}/documentos/{{id:guid}}/arquivo: LeituraDaEquipe",
         $"GET /api/equipes/{{equipeId:guid}}/documentos: LeituraDaEquipe",
         $"GET /api/equipes/{{equipeId:guid}}/membros: GestaoDaEquipe",
@@ -34,6 +38,7 @@ public sealed class RotasTests
         $"POST /api/auth/renovar: {Publica}",
         $"POST /api/auth/sair: {Publica}",
         $"POST /api/empresas/cadastro: {Publica}",
+        $"POST /api/equipes/{{equipeId:guid}}/consultas: LeituraDaEquipe",
         $"POST /api/equipes/{{equipeId:guid}}/documentos/{{id:guid}}/substituir: GestaoDaEquipe",
         $"POST /api/equipes/{{equipeId:guid}}/documentos: GestaoDaEquipe",
         $"POST /api/equipes/{{equipeId:guid}}/membros: GestaoDaEquipe",
@@ -80,6 +85,10 @@ public sealed class RotasTests
                 "delete /api/equipes/{equipeId}/membros/{usuarioId} 204,401,403,404,409 com token",
                 "get /api/equipes 200,401,403 com token",
                 "get /api/equipes/{equipeId} 200,401,403,404 com token",
+                "get /api/equipes/{equipeId}/consultas 200,401,403,404 com token",
+                "get /api/equipes/{equipeId}/consultas/sugestoes 200,401,403,404 com token",
+                "get /api/equipes/{equipeId}/consultas/trechos-citados 200,401,403,404 com token",
+                "get /api/equipes/{equipeId}/consultas/{id} 200,401,403,404 com token",
                 "get /api/equipes/{equipeId}/documentos 200,401,403,404 com token",
                 "get /api/equipes/{equipeId}/documentos/{id}/arquivo 200,401,403,404,503,504 com token",
                 "get /api/equipes/{equipeId}/membros 200,401,403,404 com token",
@@ -96,6 +105,7 @@ public sealed class RotasTests
                 "post /api/auth/sair 204",
                 "post /api/empresas/cadastro 201,400,409,429",
                 "post /api/equipes 201,400,401,403,409 com token",
+                "post /api/equipes/{equipeId}/consultas 201,400,401,403,404,429,503,504 com token",
                 "post /api/equipes/{equipeId}/documentos 202,400,401,403,404,409,503,504 com token",
                 "post /api/equipes/{equipeId}/documentos/{id}/substituir "
                     + "202,400,401,403,404,409,503,504 com token",
@@ -158,6 +168,23 @@ public sealed class RotasTests
             ],
             Campos("Documento"));
         Assert.Equal(["url:string"], Campos("ArquivoDocumento"));
+        Assert.Equal(["pergunta:string"], Campos("Perguntar"));
+        Assert.Equal(["pergunta"], Obrigatorios("Perguntar"));
+        Assert.Equal(
+            [
+                "citacoes:array", "criadoEm:string", "encontrouEvidencia:boolean", "equipeId:string",
+                "equipeNome:string", "id:string", "pergunta:string", "resposta:string", "usuario:Pessoa",
+            ],
+            Campos("Consulta"));
+        string[] doTrecho =
+        [
+            "antes:array de string", "depois:array de string", "documentoId:string", "documentoTitulo:string",
+            "enviadoEm:string", "enviadoPor:Pessoa", "pagina:integer", "secao:null|string",
+            "substituidoPor:Substituicao|null", "tipo:TipoDocumento", "totalPaginas:integer",
+            "trecho:string", "trechoId:string", "vigencia:StatusDocumento",
+        ];
+        Assert.Equal(doTrecho, Campos("TrechoFonte"));
+        Assert.Equal(doTrecho.Append("ordem:integer").Order(StringComparer.Ordinal), Campos("Citacao"));
         Assert.Equal(
             ["Vigente", "Revogado"],
             Valores(esquemas.GetProperty("MudarStatusDoDocumento").GetProperty("properties")
@@ -231,9 +258,21 @@ public sealed class RotasTests
             return referencia.GetString()!.Split('/')[^1];
         }
 
+        if (campo.TryGetProperty("oneOf", out var opcoes))
+        {
+            return string.Join('|', opcoes.EnumerateArray().Select(Tipo).Order(StringComparer.Ordinal));
+        }
+
         if (!campo.TryGetProperty("type", out var tipo))
         {
             return $"sem tipo {campo}";
+        }
+
+        if (tipo.ValueKind == JsonValueKind.String && tipo.ValueEquals("array")
+            && campo.TryGetProperty("items", out var itens)
+            && Tipo(itens) == "string")
+        {
+            return "array de string";
         }
 
         return tipo.ValueKind == JsonValueKind.Array
