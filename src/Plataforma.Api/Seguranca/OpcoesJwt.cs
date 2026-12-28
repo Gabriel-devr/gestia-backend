@@ -12,8 +12,8 @@ public sealed class OpcoesJwt
 
     public string Emissor { get; set; } = "gestia";
 
-    /// <summary>Até 8 horas: enquanto o site não renova a sessão, a pessoa entra de novo ao fim dela.</summary>
-    public int ExpiracaoMinutos { get; set; } = 480;
+    /// <summary>Curto, porque o site renova o token sozinho. Aceita até 480, para clientes que não renovam.</summary>
+    public int ExpiracaoMinutos { get; set; } = 15;
 
     public SymmetricSecurityKey ChaveDeAssinatura => new(Encoding.UTF8.GetBytes(Chave));
 }

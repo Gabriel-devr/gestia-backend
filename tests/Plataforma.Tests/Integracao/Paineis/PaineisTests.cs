@@ -120,9 +120,7 @@ public sealed class PaineisTests(ApiComBanco api) : IClassFixture<ApiComBanco>
         var hoje = DateOnly.FromDateTime(alvo.UtcDateTime).AddDays(-1);
         using var cliente = ApiComBanco.ClienteDe(propria);
         string? token = null;
-        token = (await SessaoDeTeste.LerAsync(await EnviarAsync(
-            HttpMethod.Post, "/api/auth/login",
-            new { email = cena.Beatriz.Email, senha = ApiComBanco.Senha }))).Token;
+        await EntrarAsync();
 
         var acoes = $"/api/equipes/{cena.Equipe}/acoes";
         await (await CriarAsync("De hoje", hoje)).LerCorpoAsync(HttpStatusCode.Created);
@@ -131,7 +129,12 @@ public sealed class PaineisTests(ApiComBanco api) : IClassFixture<ApiComBanco>
         Assert.Empty(await AtrasadasAsync());
         // Uma hora e meia depois, o dia acaba também em São Paulo.
         propria.Relogio.Adiantar(TimeSpan.FromMinutes(91));
+        await EntrarAsync();
         Assert.Equal(["De hoje"], await AtrasadasAsync());
+
+        async Task EntrarAsync() => token = (await SessaoDeTeste.LerAsync(await EnviarAsync(
+            HttpMethod.Post, "/api/auth/login",
+            new { email = cena.Beatriz.Email, senha = ApiComBanco.Senha }))).Token;
 
         async Task<IEnumerable<string?>> AtrasadasAsync() => Titulos(
             await (await EnviarAsync(HttpMethod.Get, cena.Endereco)).LerCorpoAsync(), "acoesAtrasadas");

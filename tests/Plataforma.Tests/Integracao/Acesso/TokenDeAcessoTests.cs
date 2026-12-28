@@ -72,10 +72,10 @@ public sealed class TokenDeAcessoTests(ApiComBanco api) : IClassFixture<ApiComBa
     }
 
     [Fact]
-    public async Task Vence_em_8_horas_sem_dizer_o_motivo()
+    public async Task Vence_em_15_minutos_sem_dizer_o_motivo()
     {
         var sessao = await api.AbrirSessaoAsync(await api.CriarPessoaAsync());
-        api.Relogio.Adiantar(TimeSpan.FromMinutes(479));
+        api.Relogio.Adiantar(TimeSpan.FromMinutes(14));
         Assert.Equal(HttpStatusCode.OK, await SituacaoAsync(sessao.Token));
 
         api.Relogio.Adiantar(TimeSpan.FromMinutes(1));
