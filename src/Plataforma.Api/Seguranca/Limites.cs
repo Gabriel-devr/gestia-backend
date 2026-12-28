@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 
 namespace Plataforma.Api.Seguranca;
 
-/// <summary>Pedidos por minuto em cada rota pública.</summary>
+/// <summary>Pedidos por minuto nas rotas públicas e nas que gastam a cota do serviço de IA.</summary>
 public sealed class OpcoesLimites
 {
     public int Login { get; set; } = 10;
@@ -21,12 +21,18 @@ public sealed class OpcoesLimites
 
     public int Renovar { get; set; } = 30;
 
+    /// <summary>Ao assistente, por pessoa.</summary>
+    public int Pergunta { get; set; } = 10;
+
     public bool Validas =>
-        new[] { Login, LoginPorEmail, Cadastro, EsqueciSenha, RedefinirSenha, Renovar }
+        new[] { Login, LoginPorEmail, Cadastro, EsqueciSenha, RedefinirSenha, Renovar, Pergunta }
             .All(limite => limite > 0);
 }
 
-/// <summary>Limites de tentativas por IP. O IP já é o de quem pediu, e não o do proxy.</summary>
+/// <summary>
+/// Limites por IP nas rotas públicas, em que o IP já é o de quem pediu, e não o do proxy. Nas demais, por
+/// pessoa.
+/// </summary>
 public static class Limites
 {
     public const string Login = "login";
@@ -34,6 +40,7 @@ public static class Limites
     public const string EsqueciSenha = "esqueci-senha";
     public const string RedefinirSenha = "redefinir-senha";
     public const string Renovar = "renovar";
+    public const string Pergunta = "pergunta";
 
     private static readonly TimeSpan Janela = TimeSpan.FromMinutes(1);
 
@@ -50,16 +57,25 @@ public static class Limites
         PorIp(EsqueciSenha, o => o.EsqueciSenha);
         PorIp(RedefinirSenha, o => o.RedefinirSenha);
         PorIp(Renovar, o => o.Renovar);
+        PorPessoa(Pergunta, o => o.Pergunta);
 
         void PorIp(string nome, Func<OpcoesLimites, int> limite) =>
+            opcoes.AddPolicy(nome, http => Contar(
+                http, http.Connection.RemoteIpAddress?.ToString() ?? "sem-ip", limite));
+
+        // Sem ninguém autenticado, a resposta vai ser 401 de qualquer jeito.
+        void PorPessoa(string nome, Func<OpcoesLimites, int> limite) =>
             opcoes.AddPolicy(nome, http =>
-            {
-                var limites = http.RequestServices
-                    .GetRequiredService<IOptions<OpcoesLimites>>().Value;
-                return RateLimitPartition.GetFixedWindowLimiter(
-                    http.Connection.RemoteIpAddress?.ToString() ?? "sem-ip",
-                    _ => PorMinuto(limite(limites)));
-            });
+                http.User.FindFirst(Declaracoes.Usuario)?.Value is { } pessoa
+                    ? Contar(http, pessoa, limite)
+                    : RateLimitPartition.GetNoLimiter("sem-pessoa"));
+
+        static RateLimitPartition<string> Contar(
+            HttpContext http, string quem, Func<OpcoesLimites, int> limite)
+        {
+            var limites = http.RequestServices.GetRequiredService<IOptions<OpcoesLimites>>().Value;
+            return RateLimitPartition.GetFixedWindowLimiter(quem, _ => PorMinuto(limite(limites)));
+        }
     }
 
     internal static FixedWindowRateLimiterOptions PorMinuto(int pedidos) =>

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -43,23 +44,12 @@ internal sealed partial class Gemini(
     /// Um texto por pedido: várias partes no mesmo pedido viram um vetor só. O tipo de tarefa vai no
     /// começo do texto, porque este modelo não aceita o campo próprio para isso.
     /// </summary>
-    public async Task<float[]> DoDocumentoAsync(
-        string titulo, string texto, CancellationToken cancelamento)
-    {
-        var modelo = opcoes.Value.ModeloEmbedding;
-        using var resposta = await PedirAsync(
-            HttpMethod.Post,
-            $"/models/{modelo}:embedContent",
-            modelo,
-            new
-            {
-                content = new { parts = new[] { new { text = $"title: {titulo} | text: {texto}" } } },
-                outputDimensionality = BlocoBusca.Dimensoes,
-            },
-            opcoes.Value.PrazoDoEmbedding,
-            cancelamento);
-        return LerVetor(resposta.RootElement) ?? throw ForaDoCombinado(modelo);
-    }
+    public Task<float[]> DoDocumentoAsync(
+        string titulo, string texto, CancellationToken cancelamento) =>
+        GerarVetorAsync($"title: {titulo} | text: {texto}", cancelamento);
+
+    public Task<float[]> DaPerguntaAsync(string pergunta, CancellationToken cancelamento) =>
+        GerarVetorAsync($"task: question answering | query: {pergunta}", cancelamento);
 
     public async Task<string> GerarJsonAsync(PedidoAoLlm pedido, CancellationToken cancelamento)
     {
@@ -86,6 +76,23 @@ internal sealed partial class Gemini(
             opcoes.Value.PrazoDoChat,
             cancelamento);
         return LerTexto(resposta.RootElement) ?? throw ForaDoCombinado(modelo);
+    }
+
+    private async Task<float[]> GerarVetorAsync(string texto, CancellationToken cancelamento)
+    {
+        var modelo = opcoes.Value.ModeloEmbedding;
+        using var resposta = await PedirAsync(
+            HttpMethod.Post,
+            $"/models/{modelo}:embedContent",
+            modelo,
+            new
+            {
+                content = new { parts = new[] { new { text = texto } } },
+                outputDimensionality = BlocoBusca.Dimensoes,
+            },
+            opcoes.Value.PrazoDoEmbedding,
+            cancelamento);
+        return LerVetor(resposta.RootElement) ?? throw ForaDoCombinado(modelo);
     }
 
     public async Task<IReadOnlyList<FalhaDeModelo>> ConferirAsync(
@@ -132,7 +139,7 @@ internal sealed partial class Gemini(
             Respondeu(modelo, (int)resposta.StatusCode, Duracao());
             return resposta.StatusCode == HttpStatusCode.OK
                 ? JsonDocument.Parse(texto)
-                : throw new IaException(Classificar(resposta.StatusCode, texto));
+                : throw Recusar(resposta, texto);
         }
         catch (JsonException)
         {
@@ -160,23 +167,31 @@ internal sealed partial class Gemini(
         long Duracao() => (long)Stopwatch.GetElapsedTime(inicio).TotalMilliseconds;
     }
 
+    private static IaException Recusar(HttpResponseMessage resposta, string corpo)
+    {
+        var erro = LerErro(corpo);
+        return new IaException(
+            Classificar(resposta.StatusCode, erro),
+            resposta.Headers.RetryAfter?.Delta ?? EsperaPedida(erro),
+            sobrecarga: resposta.StatusCode == HttpStatusCode.ServiceUnavailable);
+    }
+
     /// <summary>O 400 serve a chave inválida e a pedido malformado. Quem os separa é o corpo.</summary>
-    private static MotivoDaIa Classificar(HttpStatusCode status, string corpo) => (int)status switch
+    private static MotivoDaIa Classificar(HttpStatusCode status, JsonElement erro) => (int)status switch
     {
         408 => MotivoDaIa.TempoEsgotado,
         429 or >= 500 => MotivoDaIa.Indisponivel,
         401 or 402 or 403 or 404 => MotivoDaIa.Configuracao,
-        400 when Motivos(corpo).Any(MotivosDeConfiguracao.Contains) => MotivoDaIa.Configuracao,
+        400 when Motivos(erro).Any(MotivosDeConfiguracao.Contains) => MotivoDaIa.Configuracao,
         _ => MotivoDaIa.PedidoRecusado,
     };
 
     /// <summary>
-    /// O que o corpo de um erro diz em <c>code</c>, <c>status</c> e <c>details[].reason</c>. Conforme a
-    /// rota, o erro vem em um objeto ou em uma lista com um objeto.
+    /// O erro descrito no corpo, ou nada. Conforme a rota, ele vem em um objeto ou em uma lista com um
+    /// objeto.
     /// </summary>
-    private static List<string> Motivos(string corpo)
+    private static JsonElement LerErro(string corpo)
     {
-        var motivos = new List<string>();
         try
         {
             using var json = JsonDocument.Parse(corpo);
@@ -186,33 +201,35 @@ internal sealed partial class Gemini(
                 raiz = raiz[0];
             }
 
-            if (Campo(raiz, "error") is not { } erro)
-            {
-                return motivos;
-            }
-
-            Acrescentar(Campo(erro, "code"));
-            Acrescentar(Campo(erro, "status"));
-            foreach (var detalhe in Itens(erro, "details"))
-            {
-                Acrescentar(Campo(detalhe, "reason"));
-            }
+            return Campo(raiz, "error")?.Clone() ?? default;
         }
         catch (JsonException)
         {
             // Página de erro de um proxy, por exemplo. O status basta.
-        }
-
-        return motivos;
-
-        void Acrescentar(JsonElement? valor)
-        {
-            if (valor is { ValueKind: JsonValueKind.String } texto)
-            {
-                motivos.Add(texto.GetString()!);
-            }
+            return default;
         }
     }
+
+    /// <summary>O que o erro diz em <c>code</c>, <c>status</c> e <c>details[].reason</c>.</summary>
+    private static IEnumerable<string> Motivos(JsonElement erro) =>
+        Itens(erro, "details").Select(d => Texto(d, "reason"))
+            .Append(Texto(erro, "code"))
+            .Append(Texto(erro, "status"))
+            .OfType<string>();
+
+    /// <summary>A espera que a recusa por cota traz em <c>details[].retryDelay</c>, como "37s".</summary>
+    private static TimeSpan? EsperaPedida(JsonElement erro) =>
+        Itens(erro, "details").Select(d => Texto(d, "retryDelay")).OfType<string>()
+            .Select(LerSegundos).FirstOrDefault();
+
+    private static TimeSpan? LerSegundos(string duracao) =>
+        duracao.EndsWith('s')
+        && double.TryParse(
+            duracao.AsSpan(..^1), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture,
+            out var segundos)
+        && segundos < TimeSpan.SecondsPerDay
+            ? TimeSpan.FromSeconds(segundos)
+            : null;
 
     /// <summary>Com norma 1. Nulo se não é um vetor do tamanho pedido.</summary>
     private static float[]? LerVetor(JsonElement raiz)
@@ -261,7 +278,7 @@ internal sealed partial class Gemini(
     private IaException ForaDoCombinado(string modelo)
     {
         RespostaInesperada(modelo);
-        return new IaException(MotivoDaIa.PedidoRecusado);
+        return new IaException(MotivoDaIa.RespostaInvalida);
     }
 
     [LoggerMessage(

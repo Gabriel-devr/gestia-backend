@@ -1,13 +1,18 @@
 using System.Text;
+using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Wordprocessing;
+using Plataforma.Domain.Documentos;
 
 namespace Plataforma.Infrastructure.Seed;
 
-/// <summary>Conteúdo fictício do documento que a demonstração indexa de verdade.</summary>
+/// <summary>Arquivos fictícios dos documentos da demonstração.</summary>
 internal static class ArquivosDoAcervo
 {
     private const int LetrasPorLinha = 86;
     private const double Margem = 56;
     private const double EntreLinhas = 14;
+    private const string Aviso = "Documento fictício, só com os trechos usados na demonstração.";
 
     private static readonly (string Titulo, string[] Paragrafos)[][] ManualDeAssinatura =
     [
@@ -37,7 +42,79 @@ internal static class ArquivosDoAcervo
         ],
     ];
 
-    public static byte[] ManualDeAssinaturaDigital()
+    /// <summary>
+    /// O arquivo do documento, com cada trecho na página que as citações informam. O que espera a indexação
+    /// tem o texto completo.
+    /// </summary>
+    public static byte[] Criar(Domain.Documentos.Documento documento, IReadOnlyList<TrechoDocumento> trechos)
+    {
+        if (documento.StatusIndexacao == StatusIndexacao.Pendente)
+        {
+            return ManualDeAssinaturaDigital();
+        }
+
+        var paginas = Enumerable.Range(1, documento.TotalPaginas ?? 1)
+            .Select(p => trechos.Where(t => t.Pagina == p).ToList()).ToList();
+        return documento.MimeType == FormatoDeArquivo.Pdf.MimeType
+            ? CriarPdf(documento.Titulo, paginas)
+            : CriarDocx(documento.Titulo, paginas);
+    }
+
+    private static byte[] CriarPdf(string titulo, List<List<TrechoDocumento>> paginas)
+    {
+        var pdf = new EscritorDePdf();
+        for (var i = 0; i < paginas.Count; i++)
+        {
+            pdf.NovaPagina();
+            pdf.Escrever($"{titulo} · Página {i + 1} de {paginas.Count}", Margem, Margem / 2, corpo: 9);
+            var y = EscritorDePdf.Altura - Margem;
+            if (i == 0)
+            {
+                pdf.Escrever(titulo, Margem, y, corpo: 18, negrito: true);
+                y -= 2 * EntreLinhas;
+                pdf.Escrever(Aviso, Margem, y);
+            }
+
+            foreach (var trecho in paginas[i])
+            {
+                y -= trecho.EhTitulo ? 2 * EntreLinhas : EntreLinhas / 2;
+                foreach (var linha in Quebrar(trecho.Conteudo))
+                {
+                    y -= EntreLinhas;
+                    pdf.Escrever(linha, Margem, y, trecho.EhTitulo ? 13 : 11, trecho.EhTitulo);
+                }
+            }
+        }
+
+        return pdf.Gerar();
+    }
+
+    private static byte[] CriarDocx(string titulo, List<List<TrechoDocumento>> paginas)
+    {
+        using var saida = new MemoryStream();
+        using (var docx = WordprocessingDocument.Create(saida, WordprocessingDocumentType.Document))
+        {
+            var corpo = new Body(Paragrafo(titulo, negrito: true), Paragrafo(Aviso));
+            for (var i = 0; i < paginas.Count; i++)
+            {
+                if (i > 0)
+                {
+                    corpo.Append(new Paragraph(new Run(new Break { Type = BreakValues.Page })));
+                }
+
+                corpo.Append(paginas[i].Select(t => Paragrafo(t.Conteudo, t.EhTitulo)));
+            }
+
+            docx.AddMainDocumentPart().Document = new Document(corpo);
+        }
+
+        return saida.ToArray();
+
+        static Paragraph Paragrafo(string texto, bool negrito = false) => new(
+            negrito ? new Run(new RunProperties(new Bold()), new Text(texto)) : new Run(new Text(texto)));
+    }
+
+    private static byte[] ManualDeAssinaturaDigital()
     {
         var pdf = new EscritorDePdf();
         for (var i = 0; i < ManualDeAssinatura.Length; i++)

@@ -1,8 +1,10 @@
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using Plataforma.Application.Acesso;
+using Plataforma.Application.Assistente;
 using Plataforma.Application.Documentos;
 using Plataforma.Application.Equipes;
+using Plataforma.Application.Fontes;
 using Plataforma.Application.Indexacao;
 using Plataforma.Application.Usuarios;
 
@@ -23,6 +25,7 @@ public static class InjecaoDeDependencia
         services.AddSingleton<IValidator<MudarSituacao>, ValidadorDeMudarSituacao>();
         services.AddSingleton<IValidator<EnvioDeDocumento>, ValidadorDeEnvio>();
         services.AddSingleton<IValidator<MudarStatusDoDocumento>, ValidadorDeStatusDoDocumento>();
+        services.AddSingleton<IValidator<Perguntar>, ValidadorDePergunta>();
 
         services.AddSingleton<CacheDeSessoes>();
         services.AddSingleton<PedidosDeNovaSenha>();
@@ -54,11 +57,17 @@ public static class InjecaoDeDependencia
         services.AddScoped<ReceberDocumento>();
         services.AddScoped<AlterarStatusDoDocumento>();
 
+        services.AddSingleton<NovaTentativa>();
         services.AddSingleton<PausaDaFila>();
         services.AddSingleton<RitmoDaIndexacao>();
         services.AddSingleton<CicloDeIndexacao>();
         services.AddScoped<IndexarDocumento>();
         services.AddScoped<SugerirPerguntas>();
+
+        services.AddScoped<MontarFontes>();
+        services.AddScoped<ConsultarHistorico>();
+        services.AddScoped<RedigirResposta>();
+        services.AddScoped<ResponderPergunta>();
         return services;
     }
 }

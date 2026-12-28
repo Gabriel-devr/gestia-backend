@@ -1,5 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <!-- O próprio comando seed gera este arquivo. Sem ele, o seed grava os trechos sem os blocos. -->
+    <EmbeddedResource Include="Seed/vetores.json" LogicalName="Seed.vetores.json"
+      Condition="Exists('Seed/vetores.json')" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../Plataforma.Application/Plataforma.Application.csproj" />
     <PackageReference Include="DocumentFormat.OpenXml" />
     <PackageReference Include="DotNetEnv" />

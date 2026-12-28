@@ -6,8 +6,8 @@ using Plataforma.Domain.Equipes;
 namespace Plataforma.Infrastructure.Seed;
 
 /// <summary>
-/// Documentos fictícios das equipes. São só o cadastro, sem trechos. Dos arquivos, só existe o do que
-/// espera a indexação.
+/// Documentos fictícios das equipes. Só alguns têm trechos: os demais aparecem na lista, e o assistente não
+/// acha nada neles.
 /// </summary>
 internal static partial class Acervo
 {

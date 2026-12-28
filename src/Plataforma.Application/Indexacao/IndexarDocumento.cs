@@ -19,6 +19,7 @@ public sealed class IndexarDocumento(
     IExtratorDeTexto extrator,
     IGeradorEmbedding embeddings,
     SugerirPerguntas sugerir,
+    NovaTentativa tentativa,
     RitmoDaIndexacao ritmo,
     IRelogio relogio,
     IOptions<OpcoesIndexacao> opcoes,
@@ -147,8 +148,13 @@ public sealed class IndexarDocumento(
     {
         try
         {
-            await ritmo.EsperarAVezAsync(cancelamento);
-            return await sugerir.ExecutarAsync(documento.Titulo, blocos, cancelamento);
+            return await tentativa.ExecutarAsync(
+                async parar =>
+                {
+                    await ritmo.EsperarAVezAsync(parar);
+                    return await sugerir.ExecutarAsync(documento.Titulo, blocos, parar);
+                },
+                cancelamento);
         }
         catch (IaException erro)
         {

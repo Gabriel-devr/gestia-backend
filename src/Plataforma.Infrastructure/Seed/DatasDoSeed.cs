@@ -11,6 +11,9 @@ internal sealed class DatasDoSeed(IRelogio relogio)
 {
     private static readonly DateOnly HojeNosExemplos = new(2026, 12, 22);
 
+    /// <summary>Um só, para o que for trazido para agora não trocar de ordem.</summary>
+    private readonly DateTimeOffset _agora = relogio.Agora;
+
     /// <summary>Instante no fuso configurado. Nunca passa de agora.</summary>
     public DateTimeOffset Instante(string dia, int hora = 9, int minuto = 0)
     {
@@ -18,6 +21,6 @@ internal sealed class DatasDoSeed(IRelogio relogio)
             - HojeNosExemplos.DayNumber;
         var trazido = relogio.Hoje.AddDays(distancia);
         var instante = relogio.Periodo(trazido, trazido).Inicio.AddHours(hora).AddMinutes(minuto);
-        return instante < relogio.Agora ? instante : relogio.Agora;
+        return instante < _agora ? instante : _agora;
     }
 }

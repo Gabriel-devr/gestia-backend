@@ -57,8 +57,8 @@ public sealed partial class IndexadorWorker(
                 falha.Modelo,
                 falha.Motivo,
                 falha.ParaIndexar
-                    ? "nenhum documento novo é indexado"
-                    : "os documentos são indexados sem perguntas sugeridas");
+                    ? "nenhum documento novo é indexado e o assistente não responde"
+                    : "o assistente não responde e os documentos são indexados sem perguntas sugeridas");
         }
 
         return true;

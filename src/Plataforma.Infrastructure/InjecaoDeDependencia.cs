@@ -4,12 +4,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Plataforma.Application.Acesso;
+using Plataforma.Application.Assistente;
 using Plataforma.Application.Banco;
 using Plataforma.Application.Comum;
 using Plataforma.Application.Documentos;
 using Plataforma.Application.Indexacao;
 using Plataforma.Infrastructure.Acesso;
 using Plataforma.Infrastructure.Arquivos;
+using Plataforma.Infrastructure.Assistente;
 using Plataforma.Infrastructure.Auditoria;
 using Plataforma.Infrastructure.Banco;
 using Plataforma.Infrastructure.Ia;
@@ -69,6 +71,34 @@ public static class InjecaoDeDependencia
 
         services.AddArmazenamento(config);
 
+        services.AddIa(config);
+        services.AddOptions<OpcoesAssistente>()
+            .Bind(config.GetSection("Assistente"))
+            .Validate(
+                o => o.Validas,
+                "Assistente__LimiteDeDistancia aceita de 0 a 2, sem o zero, e Assistente__Prazo, até 5 "
+                    + "minutos.")
+            .ValidateOnStart();
+        services.AddScoped<IBuscaDeBlocos, BuscaDeBlocos>();
+
+        services.AddOptions<OpcoesIndexacao>()
+            .Bind(config.GetSection("Indexacao"))
+            .Validate(
+                o => o.Validas,
+                "As variáveis Indexacao__ aceitam só valores maiores que zero, e o tempo de extração, no "
+                    + "máximo 5 minutos.")
+            .ValidateOnStart();
+        services.AddSingleton<ILeitorDeArquivo, LeitorDePdf>();
+        services.AddSingleton<ILeitorDeArquivo, LeitorDeDocx>();
+        services.AddSingleton<IExtratorDeTexto, ExtratorDeTexto>();
+        services.AddScoped<IFilaDeIndexacao, FilaDeIndexacao>();
+        services.AddHostedService<IndexadorWorker>();
+
+        return services;
+    }
+
+    internal static IServiceCollection AddIa(this IServiceCollection services, IConfiguration config)
+    {
         services.AddOptions<OpcoesGemini>()
             .Bind(config.GetSection("Gemini"))
             .Validate(
@@ -88,20 +118,6 @@ public static class InjecaoDeDependencia
         services.AddTransient<IGeradorEmbedding>(sp => sp.GetRequiredService<Gemini>());
         services.AddTransient<IClienteLlm>(sp => sp.GetRequiredService<Gemini>());
         services.AddTransient<IModelosDeIa>(sp => sp.GetRequiredService<Gemini>());
-
-        services.AddOptions<OpcoesIndexacao>()
-            .Bind(config.GetSection("Indexacao"))
-            .Validate(
-                o => o.Validas,
-                "As variáveis Indexacao__ aceitam só valores maiores que zero, e o tempo de extração, no "
-                    + "máximo 5 minutos.")
-            .ValidateOnStart();
-        services.AddSingleton<ILeitorDeArquivo, LeitorDePdf>();
-        services.AddSingleton<ILeitorDeArquivo, LeitorDeDocx>();
-        services.AddSingleton<IExtratorDeTexto, ExtratorDeTexto>();
-        services.AddScoped<IFilaDeIndexacao, FilaDeIndexacao>();
-        services.AddHostedService<IndexadorWorker>();
-
         return services;
     }
 
