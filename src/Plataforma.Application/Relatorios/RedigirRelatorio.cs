@@ -95,7 +95,8 @@ public sealed partial class RedigirRelatorio(IClienteLlm llm)
     private static List<string> Separar(string parte)
     {
         var (linhas, emParagrafo) = (new List<string>(), false);
-        foreach (var bruta in parte.ReplaceLineEndings("\n").Split('\n'))
+        var separada = ItemNoMeioDaLinha().Replace(parte.ReplaceLineEndings("\n"), "\n- ");
+        foreach (var bruta in separada.Split('\n'))
         {
             var linha = TextoLimpo.De(bruta);
             var item = Item().Match(linha);
@@ -334,6 +335,10 @@ public sealed partial class RedigirRelatorio(IClienteLlm llm)
     /// <summary>Hífen ou número. O número é só a posição na lista, e sai.</summary>
     [GeneratedRegex(@"^(?:[-*+]|[0-9]+[.)])\s+", RegexOptions.CultureInvariant)]
     private static partial Regex Item();
+
+    /// <summary>O modelo às vezes escreve a lista toda em uma linha: "Uma coisa. - Outra."</summary>
+    [GeneratedRegex(@"(?<=[.!?:;\]])[ \t]+[-*][ \t]+(?=\*{0,2}\p{Lu})", RegexOptions.CultureInvariant)]
+    private static partial Regex ItemNoMeioDaLinha();
 
     [GeneratedRegex(@"^#{1,6}(?:\s|$)", RegexOptions.CultureInvariant)]
     private static partial Regex Titulo();

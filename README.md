@@ -32,7 +32,7 @@ Toda rota exige um token de acesso, menos as de entrada, cadastro, senha e sess�
 
 | Situação | O que acontece |
 | --- | --- |
-| O token de acesso vence | `POST /api/auth/renovar` troca o cookie e devolve outro. Reusar um cookie já trocado encerra a sessão, com 30 segundos de tolerância para duas abas |
+| O token de acesso vence, em 15 minutos | O site renova sem a pessoa notar: `POST /api/auth/renovar` troca o cookie e devolve outro. Reusar um cookie já trocado encerra a sessão, com 30 segundos de tolerância para duas abas |
 | Senha redefinida, conta desativada pelo Admin ou saída | A sessão para de valer na hora |
 | Empresa suspensa | Ninguém dela entra, e as sessões abertas são recusadas na hora. Elas não são encerradas: se a empresa for reativada, voltam a valer as que ainda estiverem no prazo |
 | Conta desativada ou empresa suspensa direto no banco | A API pode levar até um minuto para recusar o token de acesso. A renovação é recusada na hora |
