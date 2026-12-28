@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Plataforma.Application.Acesso;
 using Plataforma.Application.Documentos;
 using Plataforma.Application.Equipes;
+using Plataforma.Application.Indexacao;
 using Plataforma.Application.Usuarios;
 
 namespace Plataforma.Application;
@@ -34,6 +35,7 @@ public static class InjecaoDeDependencia
         services.AddScoped<RedefinirSenha>();
         services.AddScoped<RenovarSessao>();
         services.AddScoped<Sair>();
+        services.AddScoped<LimparSessoes>();
         services.AddScoped<ConsultarUsuarioAtual>();
 
         services.AddScoped<EquipeAtual>();
@@ -51,6 +53,12 @@ public static class InjecaoDeDependencia
         services.AddScoped<ConsultarDocumentos>();
         services.AddScoped<ReceberDocumento>();
         services.AddScoped<AlterarStatusDoDocumento>();
+
+        services.AddSingleton<PausaDaFila>();
+        services.AddSingleton<RitmoDaIndexacao>();
+        services.AddSingleton<CicloDeIndexacao>();
+        services.AddScoped<IndexarDocumento>();
+        services.AddScoped<SugerirPerguntas>();
         return services;
     }
 }

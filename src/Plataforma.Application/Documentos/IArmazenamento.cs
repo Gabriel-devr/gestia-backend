@@ -16,8 +16,21 @@ public interface IArmazenamento
     Task<Uri?> CriarLinkAsync(
         string caminho, TimeSpan validade, string? baixarComo, CancellationToken cancelamento);
 
+    /// <summary>Copia o arquivo para o destino, em partes. O que passar do tamanho não é copiado.</summary>
+    Task<Download> BaixarAsync(
+        string caminho, Stream destino, long tamanhoMaximo, CancellationToken cancelamento);
+
     /// <summary>Falso se não havia o que apagar, o que não é erro.</summary>
     Task<bool> ApagarAsync(string caminho, CancellationToken cancelamento);
+}
+
+public enum Download
+{
+    Completo,
+    NaoExiste,
+
+    /// <summary>Passou do tamanho. O destino pode ter ficado com uma parte.</summary>
+    GrandeDemais,
 }
 
 /// <summary>O serviço de arquivos falhou ou não respondeu a tempo. Nunca leva a resposta dele.</summary>

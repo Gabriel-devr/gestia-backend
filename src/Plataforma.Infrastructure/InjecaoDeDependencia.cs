@@ -7,10 +7,13 @@ using Plataforma.Application.Acesso;
 using Plataforma.Application.Banco;
 using Plataforma.Application.Comum;
 using Plataforma.Application.Documentos;
+using Plataforma.Application.Indexacao;
 using Plataforma.Infrastructure.Acesso;
 using Plataforma.Infrastructure.Arquivos;
 using Plataforma.Infrastructure.Auditoria;
 using Plataforma.Infrastructure.Banco;
+using Plataforma.Infrastructure.Ia;
+using Plataforma.Infrastructure.Indexacao;
 using Plataforma.Infrastructure.Tempo;
 
 namespace Plataforma.Infrastructure;
@@ -64,6 +67,47 @@ public static class InjecaoDeDependencia
         services.AddSingleton<IEnviadorEmail, EmailNoLog>();
         services.AddHostedService<EnvioDeNovaSenha>();
 
+        services.AddArmazenamento(config);
+
+        services.AddOptions<OpcoesGemini>()
+            .Bind(config.GetSection("Gemini"))
+            .Validate(
+                o => o.UrlValida,
+                "Gemini__Url precisa ser um endereço https. Só nesta máquina pode ser http.")
+            .Validate(
+                o => o.ApiKeyValida,
+                "Gemini__ApiKey é obrigatória e não aceita espaço nem quebra de linha.")
+            .Validate(
+                o => OpcoesGemini.ModeloValido(o.ModeloChat),
+                "Gemini__ModeloChat é obrigatória e leva só o nome do modelo.")
+            .Validate(
+                o => OpcoesGemini.ModeloValido(o.ModeloEmbedding),
+                "Gemini__ModeloEmbedding é obrigatória e leva só o nome do modelo.")
+            .ValidateOnStart();
+        services.AddHttpClient<Gemini>(Gemini.Configurar).SemRastroDaChave();
+        services.AddTransient<IGeradorEmbedding>(sp => sp.GetRequiredService<Gemini>());
+        services.AddTransient<IClienteLlm>(sp => sp.GetRequiredService<Gemini>());
+        services.AddTransient<IModelosDeIa>(sp => sp.GetRequiredService<Gemini>());
+
+        services.AddOptions<OpcoesIndexacao>()
+            .Bind(config.GetSection("Indexacao"))
+            .Validate(
+                o => o.Validas,
+                "As variáveis Indexacao__ aceitam só valores maiores que zero, e o tempo de extração, no "
+                    + "máximo 5 minutos.")
+            .ValidateOnStart();
+        services.AddSingleton<ILeitorDeArquivo, LeitorDePdf>();
+        services.AddSingleton<ILeitorDeArquivo, LeitorDeDocx>();
+        services.AddSingleton<IExtratorDeTexto, ExtratorDeTexto>();
+        services.AddScoped<IFilaDeIndexacao, FilaDeIndexacao>();
+        services.AddHostedService<IndexadorWorker>();
+
+        return services;
+    }
+
+    internal static IServiceCollection AddArmazenamento(
+        this IServiceCollection services, IConfiguration config)
+    {
         services.AddOptions<OpcoesSupabase>()
             .Bind(config.GetSection("Supabase"))
             .Validate(
@@ -75,16 +119,20 @@ public static class InjecaoDeDependencia
                 "Supabase__ServiceKey é obrigatória e não aceita espaço nem quebra de linha.")
             .Validate(o => !string.IsNullOrWhiteSpace(o.Bucket), "Supabase__Bucket é obrigatória.")
             .ValidateOnStart();
-        // O registro padrão do HttpClient escreve o endereço de cada pedido, e o redirecionamento levaria
-        // a chave a outro servidor.
         services.AddHttpClient<IArmazenamento, SupabaseStorage>(SupabaseStorage.Configurar)
-            .RemoveAllLoggers()
-            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
-            {
-                AllowAutoRedirect = false,
-                UseCookies = false,
-            });
-
+            .SemRastroDaChave();
         return services;
     }
+
+    /// <summary>
+    /// O registro padrão do HttpClient escreve o endereço de cada pedido, e o redirecionamento levaria a
+    /// chave a outro servidor.
+    /// </summary>
+    private static void SemRastroDaChave(this IHttpClientBuilder cliente) => cliente
+        .RemoveAllLoggers()
+        .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+        });
 }

@@ -1,6 +1,9 @@
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using Plataforma.Application.Documentos;
+using Plataforma.Infrastructure.Arquivos;
 using Plataforma.Infrastructure.Banco;
 using Plataforma.Infrastructure.Tempo;
 
@@ -60,12 +63,26 @@ public static class ComandoSeed
 
         await saida.WriteLineAsync($"Destino: {DestinoDoSeed.Descrever(conexao)}");
 
+        await using var servicos = new ServiceCollection()
+            .AddLogging()
+            .AddArmazenamento(config)
+            .BuildServiceProvider();
+        var arquivos = AbrirArmazenamento(servicos, conexao);
+        if (arquivos is null)
+        {
+            await saida.WriteLineAsync(
+                "O arquivo de demonstração não vai ser enviado: as variáveis Supabase__ não valem, ou o banco "
+                    + "é desta máquina e o armazenamento não. O documento que espera a "
+                    + "indexação vai dar erro quando a API rodar.");
+        }
+
         var relogio = new Relogio(
             TimeProvider.System, Options.Create(config.Get<OpcoesRelogio>() ?? new()));
         await using var banco = FabricaDeMigrations.Criar(conexao);
         try
         {
-            var linhas = await new Semeador(banco, relogio, senha).ExecutarAsync(cancelamento);
+            var linhas = await new Semeador(banco, relogio, senha, arquivos)
+                .ExecutarAsync(cancelamento);
             await saida.WriteLineAsync($"Linhas gravadas: {linhas}");
             return 0;
         }
@@ -73,11 +90,30 @@ public static class ComandoSeed
         {
             return Recusar(recusa.Message);
         }
+        catch (ArmazenamentoException)
+        {
+            return Recusar("O armazenamento recusou o arquivo de demonstração. Nada foi gravado no banco.");
+        }
 
         int Recusar(string motivo)
         {
             saida.WriteLine(motivo);
             return 1;
+        }
+    }
+
+    private static IArmazenamento? AbrirArmazenamento(IServiceProvider servicos, string conexao)
+    {
+        try
+        {
+            var opcoes = servicos.GetRequiredService<IOptions<OpcoesSupabase>>().Value;
+            return DestinoDoSeed.PodeEnviarArquivos(conexao, opcoes.Url)
+                ? servicos.GetRequiredService<IArmazenamento>()
+                : null;
+        }
+        catch (OptionsValidationException)
+        {
+            return null;
         }
     }
 }
