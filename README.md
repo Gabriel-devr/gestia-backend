@@ -206,6 +206,17 @@ Um valor inválido impede a API de subir, e a mensagem diz qual variável corrig
 
 Uma chave ou um modelo do Gemini que não existe não impede a subida: a API confere os dois modelos em segundo plano e registra uma linha crítica no log.
 
+## Publicação
+
+O `Dockerfile` da raiz gera a imagem de produção, que escuta na porta da variável `PORT` ou, sem ela, na 8080. O CI constrói a imagem, sobe a API com 512 MB e confere o `/health`.
+
+A API fica no Railway, e o site, na Vercel, que repassa `/api` para ela.
+
+1. Rode `infra/papeis.sql` e as migrations antes: a API não as aplica ao subir.
+2. No Railway, crie o serviço a partir do repositório e defina as variáveis obrigatórias. `Front__Url` é o endereço do site. `ConnectionStrings__Migracoes`, `ConnectionStrings__Testes` e `Seed__Senha` não vão para lá.
+3. Gere um domínio para o serviço, com `/health` como verificação de saúde. Não abra TCP Proxy: o limite de pedidos por IP confia em cabeçalhos que só a borda HTTP define.
+4. Na Vercel, o site envia o valor de `Proxy__Segredo` no cabeçalho `X-Gestia-Origem`. O valor é o mesmo nos dois lugares e fica só nas variáveis de ambiente.
+
 ## Estrutura
 
 | Pasta | Conteúdo |
