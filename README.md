@@ -214,7 +214,7 @@ A API fica no Railway, e o site, na Vercel, que repassa `/api` para ela.
 
 1. Rode `infra/papeis.sql` e as migrations antes: a API não as aplica ao subir.
 2. No Railway, crie o serviço a partir do repositório e defina as variáveis obrigatórias. `Front__Url` é o endereço do site. `ConnectionStrings__Migracoes`, `ConnectionStrings__Testes` e `Seed__Senha` não vão para lá.
-3. Gere um domínio para o serviço, com `/health` como verificação de saúde. Não abra TCP Proxy: o limite de pedidos por IP confia em cabeçalhos que só a borda HTTP define.
+3. Gere um domínio para o serviço, com `/health` como verificação de saúde. Dê 30 segundos de espera entre o aviso de parada e o encerramento (draining), para a API devolver à fila o documento que estiver lendo. Não abra TCP Proxy: o limite de pedidos por IP confia em cabeçalhos que só a borda HTTP define.
 4. Na Vercel, o site envia o valor de `Proxy__Segredo` no cabeçalho `X-Gestia-Origem`. O valor é o mesmo nos dois lugares e fica só nas variáveis de ambiente.
 
 ## Estrutura
