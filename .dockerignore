@@ -1,0 +1,9 @@
+# Só entra o que a imagem compila. O resto, como o .env, nem chega ao construtor.
+*
+!global.json
+!Directory.Build.props
+!Directory.Packages.props
+!src/
+**/bin/
+**/obj/
+**/.env*
